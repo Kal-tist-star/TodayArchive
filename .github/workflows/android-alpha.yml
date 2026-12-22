@@ -1,16 +1,24 @@
-name: Android beta build
+name: Android 1.2.0 beta build
 
 on:
   push:
-    tags:
-      - 'android-v*'
+    branches:
+      - main
+    paths:
+      - '.github/workflows/android-alpha.yml'
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: todayarchive-android-1.2.0-beta.1
+  cancel-in-progress: false
 
 jobs:
   build:
+    # Only the single owner-approved 1.2.0-beta.1 release commit uses signing secrets.
+    if: github.event_name == 'workflow_dispatch' || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'release(android): 1.2.0-beta.1')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -47,6 +55,8 @@ jobs:
           python android/tests/experience-test.py
           python android/tests/xingli-ui-test.py
           python android/tests/continuity-ui-test.py
+          node android/tests/ux31-core-test.cjs
+          python android/tests/ux31-ui-test.py
       - name: Set up verified Android SDK archives
         run: |
           sdk="$RUNNER_TEMP/todayarchive-android-sdk"
@@ -63,13 +73,13 @@ jobs:
           test -f "$sdk/platforms/android-35/android.jar"
           test -x "$sdk/build-tools/35.0.0/aapt2"
       - name: Build and verify local-test APK (manual build only)
-        if: ${{ !startsWith(github.ref, 'refs/tags/android-v') }}
+        if: github.event_name == 'workflow_dispatch'
         run: |
           bash android/build.sh
           cd android/build
-          sha256sum TodayArchive-Android-1.1.1-beta-test.apk > TodayArchive-Android-1.1.1-beta-test.apk.sha256
+          sha256sum TodayArchive-Android-1.2.0-beta-test.apk > TodayArchive-Android-1.2.0-beta-test.apk.sha256
       - name: Build and verify stable release signing
-        if: startsWith(github.ref, 'refs/tags/android-v')
+        if: github.event_name == 'push'
         env:
           ARCHIVE_SIGNING_KEYSTORE_B64: ${{ secrets.TODAYARCHIVE_SIGNING_KEYSTORE_B64 }}
           ARCHIVE_SIGNING_PASSWORD: ${{ secrets.TODAYARCHIVE_SIGNING_PASSWORD }}
@@ -78,6 +88,8 @@ jobs:
           ARCHIVE_EXPECTED_CERT_SHA256: d0563a3fd81b23d18ca8e906a7a7dccc82b0600640d60f8df9aed0a601319eb5
         run: |
           set -euo pipefail
+          grep -q 'android:versionName="1.2.0-beta"' android/app/src/main/AndroidManifest.xml
+          grep -q 'android:versionCode="5"' android/app/src/main/AndroidManifest.xml
           : "${ARCHIVE_SIGNING_KEYSTORE_B64:?Missing release signing keystore}"
           : "${ARCHIVE_SIGNING_PASSWORD:?Missing release signing password}"
           umask 077
@@ -87,36 +99,41 @@ jobs:
           unset ARCHIVE_SIGNING_KEYSTORE_B64
           bash android/build.sh
           cd android/build
-          sha256sum TodayArchive-Android-1.1.1-beta.apk > TodayArchive-Android-1.1.1-beta.apk.sha256
+          sha256sum TodayArchive-Android-1.2.0-beta.apk > TodayArchive-Android-1.2.0-beta.apk.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: TodayArchive-Android-beta
           path: |
-            android/build/TodayArchive-Android-1.1.1-beta*.apk
-            android/build/TodayArchive-Android-1.1.1-beta*.apk.sha256
+            android/build/TodayArchive-Android-1.2.0-beta*.apk
+            android/build/TodayArchive-Android-1.2.0-beta*.apk.sha256
           if-no-files-found: error
-      - name: Get verified Harmony developer package
-        if: startsWith(github.ref, 'refs/tags/android-v')
-        run: |
-          git fetch --depth=1 origin refs/heads/build-assets/harmony-3.0.2
-          git show FETCH_HEAD:TodayArchive-OpenHarmony-API20-unsigned.hap > android/build/TodayArchive-OpenHarmony-API20-unsigned.hap
-          cd android/build
-          echo "0c646cb541073a5767b2de718a87fa750dd0364b8714d1d90ecdaed925624b88  TodayArchive-OpenHarmony-API20-unsigned.hap" | sha256sum -c -
-          sha256sum TodayArchive-OpenHarmony-API20-unsigned.hap > TodayArchive-OpenHarmony-API20-unsigned.hap.sha256
-      - name: Publish immutable public beta release
-        if: startsWith(github.ref, 'refs/tags/android-v')
+  publish:
+    # Public release is specifically scoped to 1.2.0-beta.1, never to another version.
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'release(android): 1.2.0-beta.1'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: TodayArchive-Android-beta
+          path: release
+      - name: Publish the approved Android 1.2.0-beta.1 release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Release already exists; leaving original signing and assets unchanged."
+          set -euo pipefail
+          (cd release; sha256sum -c TodayArchive-Android-1.2.0-beta.apk.sha256)
+          release_tag=android-v1.2.0-beta.1
+          if gh release view "$release_tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; leaving original assets unchanged."
             exit 0
           fi
-          gh release create "$GITHUB_REF_NAME" \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
-            --title "今日已存档 星璃 1.1.1-beta（长对话连续性）" \
+          gh release create "$release_tag" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "今日已存档 Android 1.2.0-beta（3.1 体验更新）" \
             --notes-file android/RELEASE-NOTES.md \
-            android/build/TodayArchive-Android-1.1.1-beta.apk \
-            android/build/TodayArchive-Android-1.1.1-beta.apk.sha256 \
-            android/build/TodayArchive-OpenHarmony-API20-unsigned.hap \
-            android/build/TodayArchive-OpenHarmony-API20-unsigned.hap.sha256
+            release/TodayArchive-Android-1.2.0-beta.apk \
+            release/TodayArchive-Android-1.2.0-beta.apk.sha256
