@@ -1,0 +1,50 @@
+name: Android alpha build
+
+on:
+  push:
+    tags:
+      - 'android-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android platform and build tools
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Build and verify test-signed APK
+        run: |
+          bash android/build.sh
+          cd android/build
+          sha256sum TodayArchive-Android-1.0.0-alpha-test.apk > TodayArchive-Android-1.0.0-alpha-test.apk.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TodayArchive-Android-alpha
+          path: |
+            android/build/TodayArchive-Android-1.0.0-alpha-test.apk
+            android/build/TodayArchive-Android-1.0.0-alpha-test.apk.sha256
+          if-no-files-found: error
+      - name: Publish immutable public test release
+        if: startsWith(github.ref, 'refs/tags/android-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; leaving original signing and assets unchanged."
+            exit 0
+          fi
+          gh release create "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
+            --title "今日已存档 Android 1.0.0-alpha 测试版" \
+            --notes-file android/RELEASE-NOTES.md \
+            android/build/TodayArchive-Android-1.0.0-alpha-test.apk \
+            android/build/TodayArchive-Android-1.0.0-alpha-test.apk.sha256

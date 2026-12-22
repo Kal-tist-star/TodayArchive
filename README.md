@@ -22,15 +22,17 @@
 
 在时光档案馆里，用户可以记录自己的日常、完成小目标、回看生活轨迹。小屋的光线随四个时段改变，星璃会根据本地状态进行轻量互动。
 
-项目采用 **OpenHarmony API 20、ArkTS 与 ArkUI Stage** 构建鸿蒙原生应用。无需注册账号即可开始记录，原生生产界面使用真实本地数据。AI 是可选能力，默认关闭。
+项目包含两套相互独立的应用：**鸿蒙 OpenHarmony API 20（ArkTS / ArkUI Stage）** 与 **Android 7.0+ 测试版（Java Activity / 本地 WebView）**。两者复用水彩插画，均无需注册账号即可开始记录，AI 为可选能力并默认关闭。
 
 ## 选择平台
 
 | 平台 | 当前状态 | 获取方式 |
 |:---|:---|:---|
 | 鸿蒙（OpenHarmony） | 原生源码已完成，API 20 调试构建通过 | [下载完整源码 ZIP](https://github.com/Kal-tist-star/TodayArchive/archive/refs/heads/main.zip) · [构建与签名说明](BUILD-DEV-ECO.md) |
-| Android（安卓） | 正在进行独立移植 | APK 完成实际构建与验证后在此提供下载入口 |
+| Android（安卓） | **1.0.0-alpha 测试版**；APK 已在本地构建与签名检查通过 | [Android 测试版下载（Releases）](https://github.com/Kal-tist-star/TodayArchive/releases) · [Android 源码与构建说明](android/README.md) |
 
+> Android 版尚未在真机或模拟器完成安装与原生桥接验收；测试签名不能保证后续直接覆盖升级。
+>
 > 鸿蒙版目前提供源码与构建指引。调试构建生成的未签名 HAP 不能直接安装，正式面向其他设备的分发仍需符合相应签名与设备要求。请勿为了签名不匹配而卸载已有应用或清除数据。
 
 ## 功能展示
@@ -83,6 +85,14 @@
 
 清晨、午后、黄昏、夜晚采用四张原始场景插画。时节则在原画上叠加匹配的色调和装饰，并同步显示于小屋。切换不需要重建页面，原型中已验证滚动位置保持；原生代码保留原始戳戳表情规则，详见 [全页面复刻说明](UI-REPLICA.md)。
 
+### Android 测试版
+<div align="center">
+<img src="docs/showcase/android-home.webp" width="260" alt="Android 版本界面在 Chromium 宿主测试中运行，初雪夜晚小屋和戳戳表情"><br>
+<sub>Android 版宿主浏览器实测截图，非安卓真机截图。</sub>
+</div>
+
+Android 版保留录入日记、任务与 XP、搜索/日历/收藏、时节切换和角色互动，采用独立加密本机状态实现。暂不包含独立私密 PIN、系统定时提醒、鸿蒙桌面卡片和跨设备备份。详情见 [Android 版本说明](android/README.md)。
+
 ## 星璃 AI：可选，且由用户控制
 
 - 无需联网即可使用本地记录和离线陪伴功能。
@@ -118,7 +128,13 @@ cd TodayArchive
 
 仓库不包含签名私钥、个人数据、API Key 或本机 SDK 路径。更多细节见 [构建与验收说明](BUILD-DEV-ECO.md)。
 
+### Android 测试版构建
+
+在 Linux 或 WSL 配置 JDK 17、Android SDK Platform 35 与 Build Tools 35.0.0，使用 `bash android/build.sh` 构建签名测试 APK。发布页提供 APK 和 SHA-256 校验文件。详见 [Android 构建说明](android/README.md)。
+
 ## 技术架构
+
+以下为鸿蒙原生版架构；Android 版使用独立 Java Activity、本地 WebView 与设备加密存储：
 
 ```mermaid
 flowchart TD
@@ -143,7 +159,9 @@ TodayArchive/
 │  │  ├─ card/                  # 鸿蒙桌面服务卡片
 │  │  └─ entryability/          # 应用入口
 │  └─ resources/rawfile/        # 水彩场景、角色、字体和图标
-├─ tests/                       # 宿主逻辑与源码检查
+├─ android/                     # Android 测试版源码、构建和宿主测试
+├─ .github/workflows/           # Android APK 自动构建与测试发行
+├─ tests/                       # 鸿蒙宿主逻辑与源码检查
 ├─ tools/                       # 静态验证工具
 └─ docs/showcase/               # 公开展示用原型截图
 ```
@@ -156,6 +174,7 @@ TodayArchive/
 | 原生工程 | OpenHarmony API 20 Hvigor 调试构建成功，生成未签名 HAP |
 | 本地回归测试 | **35 / 35 通过**：24 项原有业务测试、6 项 B 版布局或交互逻辑测试、5 项 UI 原生代码检查 |
 | 宿主加密测试 | AES-GCM 往返、篡改与跨 ID 拒绝、PIN 冷却、锁回与附件模式检查通过 |
+| Android APK | 使用 Android SDK Platform 35 构建，签名、对齐及包结构验收通过；宿主 Chromium 交互回归通过 |
 | 新版真机验收 | ⏳ 最新原生 UI 尚未逐页安装与截图比对；生产 AI 服务、真实照片及设备后台场景仍待核对 |
 
 上述是本机与云端测试结果，并非 GitHub CI 状态或真机全部验收结论。
@@ -182,6 +201,7 @@ node entry/src/main/ets/privacy/test-vault-host.cjs
 | [UI-REPLICA.md](UI-REPLICA.md) | 全页面复刻、时节、表情以及本次验证记录 |
 | [隐私模块说明](entry/src/main/ets/privacy/README.md) | 私密存档、PIN 和设备密钥 |
 | [TEST-2.0.md](TEST-2.0.md) | 历史版本测试报告 |
+| [android/README.md](android/README.md) | Android 测试版安装、构建、功能差异及验证边界 |
 
 <div align="center">
 
