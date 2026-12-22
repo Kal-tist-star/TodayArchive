@@ -18,7 +18,7 @@ const path=require('node:path');
  // Add and complete a task; experience should not repeat.
  await click('[data-go=tasks]');await click('[data-act=newTask]');await input('#taskName','学习安卓开发');await pg.locator('#repeat').check();await click('[data-act=saveTask]');await click('[data-act=taskToggle]');let xp=await pg.evaluate(()=>s.xp);await click('[data-act=taskToggle]');await click('[data-act=taskToggle]');assert.equal(await pg.evaluate(()=>s.xp),xp);
  // New journal and search by date and query.
- await click('nav [data-go=home]');await click('[data-go=draft]');await input('#diaryTitle','今天测试');await input('#diaryBody','完成应用功能测试。');await input('#tags','安卓，开发');await click('[data-act=saveRec]');await check('#view','已被保存');
+ await click('nav [data-go=home]');await click('[data-go=draft]');await input('#diaryTitle','今天测试');await input('#diaryBody','完成应用功能测试。');await click('#draftDetails summary');await input('#tags','安卓，开发');await click('[data-act=saveRec]');await check('#view','已被保存');
  await click('[data-go=records]');await click('[data-act=openRec]');await click('[data-act=favorite]');await click('[data-go=edit]');await input('#diaryBody','完成应用与编辑测试。');await click('[data-act=saveRec]');await check('#view','完成应用与编辑测试');
  await click('nav [data-go=records]');await click('[data-go=search]');await input('#searchText','编辑测试');await click('[data-act=applySearch]');await check('#view','找到 1 篇');
  await click('nav [data-go=records]');await click('[data-go=calendar]');let date=await pg.evaluate(()=>day());await click('[data-act=calendarDate][data-val="'+date+'"]');await check('#view','找到 1 篇');

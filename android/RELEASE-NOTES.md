@@ -1,18 +1,21 @@
-## Android 1.0.0-alpha（测试版）
+## Android 1.0.1-beta（测试版）
 
-适用于 Android 7.0（API 24）及以上。下载安装本页的 `TodayArchive-Android-1.0.0-alpha-test.apk`（系统可能要求允许来自该来源的应用安装）。使用测试数据体验，尚未在真实手机或模拟器验证安装及原生桥接功能。
+适用于 Android 7.0（API 24）及以上。下载 `TodayArchive-Android-1.0.1-beta.apk`，系统可能要求允许来自该来源的应用安装。先用测试数据体验。
 
-- 保留水彩小屋、四时段与时节、戳戳、日记、任务、XP、日历、收藏、成长成就和星璃陪伴。
-- Android 使用独立 Java Activity 与本地 WebView，复用原鸿蒙插画，具有本机持久化和 Android Keystore AES-GCM 存储实现。
-- AI 默认关闭；接入服务需要主动配置并确认发送。无实际第三方模型测试。
-- 已通过 APK 构建、对齐、APK 结构和签名检查，以及宿主浏览器交互测试。
-- 仍缺独立私密 PIN、系统定时提醒、桌面服务卡片和跨设备备份，不等同于鸿蒙版完整功能。
-- 这是测试签名版，不保证之后的 APK 可直接覆盖升级。不要通过卸载已有版本处理签名冲突，否则可能丢失本机数据。
+### 这次的变化
 
-更多说明：[Android README](https://github.com/Kal-tist-star/TodayArchive/tree/main/android)。
+- 更自然的星璃人设、本地日期时间感知、否定情绪回复修复、更多用户确认记忆；新增流式聊天、停止生成、失败手动重试和兼容模式。
+- 保存 AI 配置时确认一次，不再每次发送普通聊天都弹出默认网页提示。日记和照片不会自动上传。
+- 日记支持速记和草稿自动保存/恢复，首页提供继续记录、时间问候、往日回忆。
+- 密码加密的可迁移备份通过系统文件选择器导出或导入；导入会覆盖当前档案，提醒先备份，不携带 API 密钥。新增专注结束通知（需授权，后台通知受系统限制）。
+- 固定发行签名，校验文件提供 SHA-256，后续应使用同一证书签名。原 1.0.0-alpha 采用临时测试签名，无法保证覆盖更新；如果有真实档案，请保留原版并先导出，勿为处理签名冲突随意卸载或清除数据。
+- 仍缺独立私密 PIN、自动锁定、系统桌面卡片与云同步；不等同于鸿蒙完整功能。
+- 本版通过构建、签名和宿主交互检查；真机的新增功能仍待验收。真实第三方模型不在自动化测试中调用。
+
+更多说明：[Android README](https://github.com/Kal-tist-star/TodayArchive/tree/main/android)、[发行签名](https://github.com/Kal-tist-star/TodayArchive/blob/main/android/SIGNING.md)。
 
 ## 鸿蒙开发包（OpenHarmony API 20）
-- 本发布包含 **TodayArchive-OpenHarmony-API20-unsigned.hap**，来自已核对的原生 UI 版本 60842c2 的调试构建，生成时未签名。
-- **不能直接当作通用可安装包**。需要开发者按目标设备配置适当签名，或使用 DevEco Studio 打开源码重新构建；禁止为了签名冲突随意卸载旧版。
-- [获取源码和构建指引](https://github.com/Kal-tist-star/TodayArchive#选择平台)。
-- 两个平台互相独立，不共享本机资料或签名。
+
+- 本发布包含 **TodayArchive-OpenHarmony-API20-unsigned.hap**，为 60842c2 的调试构建，未签名，本次没有改变鸿蒙源码。
+- **不能直接当作通用可安装包**。需按目标设备配置签名，或使用 DevEco Studio 打开源码构建。不要因签名冲突随意卸载旧版。
+- 两个平台采用独立源码，不共享本机数据或签名。

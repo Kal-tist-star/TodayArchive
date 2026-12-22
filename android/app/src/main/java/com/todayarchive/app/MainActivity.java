@@ -1,6 +1,11 @@
 package com.todayarchive.app;
 
 import android.app.Activity;
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -22,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.Arrays;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
@@ -34,12 +40,18 @@ public class MainActivity extends Activity {
     private static final String ENTRY = "file:///android_asset/index.html";
     private static final String KEY_ALIAS = "todayarchive.aes.v1";
     private static final int MAX_STATE_BYTES = 32 * 1024 * 1024;
-    private static final int PHOTO_REQ = 33, EXPORT_REQ = 34;
+    private static final int PHOTO_REQ = 33, EXPORT_REQ = 34, PORTABLE_EXPORT_REQ = 35, PORTABLE_IMPORT_REQ = 36, NOTIFICATION_PERMISSION_REQ = 37;
     private static final byte[] AAD_PREFIX = "TodayArchive-v1/".getBytes(StandardCharsets.UTF_8);
     private WebView web;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ExecutorService aiWorker = Executors.newSingleThreadExecutor();
+    private final Object aiLock = new Object();
+    private AiJob currentAi;
+    private char[] portablePassword;
+    private long pendingFocusEnd;
+    private String portableAction;
     private String photoToken, exportText;
-    private boolean destroying;
+    private volatile boolean destroying;
     private final Object diskLock = new Object();
     private static final String[] FILES = {"archive.vault", "backup.vault", "ai.vault"};
 
@@ -140,6 +152,80 @@ public class MainActivity extends Activity {
         runOnUiThread(new Runnable(){public void run(){if(!destroying && ENTRY.equals(web.getUrl()))web.evaluateJavascript(call.toString(),null);}});
     }
 
+    private void backupResult(String action, boolean ok, String message) {
+        runOnUiThread(new Runnable(){public void run(){
+            if (!destroying && ENTRY.equals(web.getUrl())) web.evaluateJavascript(
+                "window.receiveNativeBackup&&window.receiveNativeBackup("+JSONObject.quote(action)+","+ok+","+JSONObject.quote(message)+")", null);
+        }});
+    }
+    private void startPortable(String action,String password) {
+        if(password==null||password.length()<8||password.length()>128){backupResult(action,false,"备份密码须为 8–128 个字符");return;}
+        runOnUiThread(new Runnable(){public void run(){
+            if(portablePassword!=null||portableAction!=null){backupResult(action,false,"已有备份操作进行中");return;}
+            portablePassword=password.toCharArray();portableAction=action;
+            Intent pick = new Intent(action.equals("export")?Intent.ACTION_CREATE_DOCUMENT:Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE);
+            pick.setType(action.equals("export")?"application/octet-stream":"*/*");
+            if(action.equals("export"))pick.putExtra(Intent.EXTRA_TITLE,"TodayArchive-"+new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(new java.util.Date())+".ta-backup");
+            try{startActivityForResult(pick,action.equals("export")?PORTABLE_EXPORT_REQ:PORTABLE_IMPORT_REQ);}
+            catch(Exception e){Arrays.fill(portablePassword,'\0');portablePassword=null;portableAction=null;backupResult(action,false,"无法打开文件选择器");}
+        }});
+    }
+    private void handlePortableResult(int result, Intent data) {
+        char[] password=portablePassword;String action=portableAction;
+        portablePassword=null;
+        if(action==null||password==null){portableAction=null;return;}
+        if(result!=RESULT_OK||data==null||data.getData()==null){Arrays.fill(password,'\0');portableAction=null;backupResult(action,false,"已取消");return;}
+        final Uri uri=data.getData();
+        worker.execute(new Runnable(){public void run(){
+            boolean ok=false;String message="";
+            try{
+                if(action.equals("export")){
+                    String state=readVault("archive.vault");
+                    if(state.isEmpty())throw new IOException("尚无可备份档案");
+                    byte[] encrypted=PortableBackupCrypto.encrypt(PortableArchiveState.sanitize(state).getBytes(StandardCharsets.UTF_8),password);
+                    try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                        if(out==null)throw new IOException("无法写入所选位置");
+                        out.write(encrypted);out.flush();
+                    }
+                }else{
+                    byte[] encrypted;
+                    try(InputStream in=getContentResolver().openInputStream(uri)){
+                        if(in==null)throw new IOException("无法读取备份");
+                        encrypted=readLimited(in,MAX_STATE_BYTES+100);
+                    }
+                    byte[] decrypted=PortableBackupCrypto.decrypt(encrypted,password);
+                    String state;
+                    try{state=PortableArchiveState.sanitize(new String(decrypted,StandardCharsets.UTF_8));}
+                    finally{Arrays.fill(decrypted,(byte)0);}
+                    // Existing Keystore and authenticated atomic replacement, never restore another device key.
+                    writeVault("archive.vault",state);
+                    runOnUiThread(new Runnable(){public void run(){pendingFocusEnd=0;FocusAlarmReceiver.cancel(MainActivity.this);}});
+                }
+                ok=true;
+            }catch(Exception e){
+                message=action.equals("import")?"备份恢复失败：文件格式、密码或存储异常，原档案未覆盖":"导出失败，请检查可用空间和文件位置";
+            }finally{Arrays.fill(password,'\0');}
+            final boolean success=ok;final String msg=message;
+            runOnUiThread(new Runnable(){public void run(){portableAction=null;backupResult(action,success,msg);}});
+        }});
+    }
+    private void requestFocus(long end){
+        if(end<=System.currentTimeMillis()||end>System.currentTimeMillis()+24L*60*60*1000){return;}
+        pendingFocusEnd=end;
+        if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},NOTIFICATION_PERMISSION_REQ);return;
+        }
+        if(!FocusAlarmReceiver.schedule(this,end))js("receiveFocusNotificationStatus","系统通知已关闭，无法设置专注提醒");
+    }
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(request,permissions,results);
+        if(request==NOTIFICATION_PERMISSION_REQ && pendingFocusEnd>System.currentTimeMillis()){
+            if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED){
+                if(!FocusAlarmReceiver.schedule(this,pendingFocusEnd))js("receiveFocusNotificationStatus","系统通知已关闭");
+            }else{pendingFocusEnd=0;FocusAlarmReceiver.cancel(this);js("receiveFocusNotificationStatus","通知权限未开启，专注计时仍可使用");}
+        }
+    }
+
     private final class Bridge {
         @JavascriptInterface public String loadState(){try{return envelope(true,readVault("archive.vault"));}
             catch(Exception e){return envelope(false,"无法解密本机档案；为保护原数据，已停止使用。请勿卸载或清除数据。");}}
@@ -154,7 +240,7 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public String restoreBackup(){
             try{String state=readVault("backup.vault");if(state.isEmpty())return envelope(false,"没有可恢复的本机备份");
-                new JSONObject(state);writeVault("archive.vault",state);return envelope(true,state);}
+                JSONObject restored=new JSONObject(state);restored.put("aiConsent","");state=restored.toString();writeVault("archive.vault",state);return envelope(true,state);}
             catch(Exception e){return envelope(false,"恢复失败，原档案未覆盖");}
         }
         @JavascriptInterface public String aiConfig(){
@@ -165,11 +251,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String configureAi(String endpoint,String model,String secret){
             try{validEndpoint(endpoint);if(model.trim().isEmpty()||model.length()>150||secret.trim().isEmpty()||secret.length()>1024||secret.contains("\r")||secret.contains("\n"))
                 return envelope(false,"请填写有效模型名称和 API Key");
-                writeVault("ai.vault",new JSONObject().put("endpoint",endpoint.trim()).put("model",model.trim()).put("key",secret.trim()).toString());
+                cancelAiJob("");writeVault("ai.vault",new JSONObject().put("endpoint",endpoint.trim()).put("model",model.trim()).put("key",secret.trim()).toString());
                 return envelope(true,"");}
             catch(Exception e){return envelope(false,"只支持完整的 HTTPS 接口地址，配置未保存");}
         }
-        @JavascriptInterface public String disableAi(){
+        @JavascriptInterface public String disableAi(){cancelAiJob("");
             synchronized(diskLock){try{store("ai.vault").delete();if(store("ai.vault").getBaseFile().exists())return envelope(false,"密钥移除失败");return envelope(true,"");}
                 catch(Exception e){return envelope(false,"密钥移除失败");}}
         }
@@ -187,41 +273,92 @@ public class MainActivity extends Activity {
                 try{startActivityForResult(i,EXPORT_REQ);}catch(Exception e){exportText=null;js("receiveExportResult","无法打开系统文件选择器");}
             }});
         }
-        @JavascriptInterface public void requestAi(String id,String kind,String messagesJson){
-            // Each invocation is caused by a visible app action. WebView has no network except this explicit bridge.
-            worker.execute(new Runnable(){public void run(){
-                HttpsURLConnection conn=null;
-                try{
-                    JSONObject cfg=loadConfig();String secret=cfg.optString("key");if(secret.isEmpty())throw new IOException("AI 未启用");
-                    URL endpoint=validEndpoint(cfg.getString("endpoint"));
-                    if(!kind.equals("chat")&&!kind.equals("letter")&&!kind.equals("test"))throw new IOException("请求类型无效");
-                    JSONArray messages=new JSONArray(messagesJson);
-                    if(messages.length()<1||messages.length()>18||messagesJson.length()>45000)throw new IOException("消息大小超出限制");
-                    for(int n=0;n<messages.length();n++){
-                        JSONObject m=messages.getJSONObject(n);
-                        String role=m.getString("role"),content=m.getString("content");
-                        if(!role.equals("system")&&!role.equals("user")&&!role.equals("assistant"))throw new IOException("消息格式无效");
-                        if(content.length()>20000)throw new IOException("消息过长");
-                    }
-                    byte[] payload=new JSONObject().put("model",cfg.getString("model")).put("messages",messages).put("stream",false).toString().getBytes(StandardCharsets.UTF_8);
-                    conn=(HttpsURLConnection)endpoint.openConnection();conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(20000);conn.setReadTimeout(45000);
-                    conn.setRequestMethod("POST");conn.setRequestProperty("Content-Type","application/json");
-                    conn.setRequestProperty("Authorization","Bearer "+secret);conn.setDoOutput(true);conn.setFixedLengthStreamingMode(payload.length);
-                    try(OutputStream o=conn.getOutputStream()){o.write(payload);}
-                    int status=conn.getResponseCode();if(status<200||status>=300)throw new IOException("AI 接口返回 HTTP "+status+"，请检查配置或余额");
-                    String result;try(InputStream in=conn.getInputStream()){result=new String(readLimited(in,2*1024*1024),StandardCharsets.UTF_8);}
-                    String reply=new JSONObject(result).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content").trim();
-                    if(reply.isEmpty())throw new IOException("AI 接口返回空白内容");
-                    if(reply.length()>16000)reply=reply.substring(0,16000);
-                    js("receiveNativeAi",id,reply,"");
-                }catch(Exception e){
-                    String msg=e instanceof IOException?e.getMessage():"无法解析 AI 回复，请检查 OpenAI 兼容接口";
-                    // Never show raw response, request body, authorization header or full URL.
-                    if(msg==null||(!msg.startsWith("AI ")&&!msg.equals("AI 未启用")&&!msg.contains("超出限制")&&!msg.contains("过长")&&!msg.contains("格式无效")))msg="连接失败，请检查网络、接口和模型配置";
-                    js("receiveNativeAi",id,"",msg);
-                }finally{if(conn!=null)conn.disconnect();}
-            }});
+        @JavascriptInterface public void exportPortableBackup(String password){startPortable("export",password);}
+        @JavascriptInterface public void importPortableBackup(String password){startPortable("import",password);}
+        @JavascriptInterface public void scheduleFocusNotification(long endMillis){runOnUiThread(new Runnable(){public void run(){requestFocus(endMillis);}});}
+        @JavascriptInterface public void cancelFocusNotification(){runOnUiThread(new Runnable(){public void run(){pendingFocusEnd=0;FocusAlarmReceiver.cancel(MainActivity.this);}});}
+        @JavascriptInterface public void requestAi(String id,String kind,String messagesJson){startAi(id,kind,messagesJson,!"test".equals(kind));}
+        @JavascriptInterface public void requestAiNonStreaming(String id,String kind,String messagesJson){startAi(id,kind,messagesJson,false);}
+        @JavascriptInterface public void cancelAi(String id){cancelAiJob(id);}
+    }
+    private final class AiJob {
+        final String id; volatile boolean cancelled; volatile HttpsURLConnection connection;
+        AiJob(String id){this.id=id;}
+    }
+    private void cancelAiJob(String id){
+        AiJob job;
+        synchronized(aiLock){
+            job=currentAi;if(job==null||(id!=null&&!id.isEmpty()&&!job.id.equals(id)))return;
+            job.cancelled=true;currentAi=null;
         }
+        final HttpsURLConnection connection=job.connection;
+        if(connection!=null)new Thread(new Runnable(){public void run(){connection.disconnect();}},"archive-ai-cancel").start();
+        js("receiveNativeAi",job.id,"","已取消");
+    }
+    private void finishAi(AiJob job,String reply,String error){
+        synchronized(aiLock){if(job.cancelled||currentAi!=job)return;currentAi=null;}
+        js("receiveNativeAi",job.id,reply,error);
+    }
+    private void emitDelta(AiJob job,String delta){
+        synchronized(aiLock){if(job.cancelled||currentAi!=job)return;}
+        js("receiveNativeAiDelta",job.id,delta);
+    }
+    private void startAi(String id,String kind,String messagesJson,boolean stream){
+        if(id==null||id.length()>100||id.isEmpty())return;
+        if(messagesJson==null||messagesJson.length()>80000){js("receiveNativeAi",id,"","AI 请求数据超出限制");return;}
+        AiJob job=new AiJob(id);
+        synchronized(aiLock){if(currentAi!=null){js("receiveNativeAi",id,"","AI 正在回复，请先停止或等待");return;}currentAi=job;}
+        aiWorker.execute(new Runnable(){public void run(){
+            HttpsURLConnection conn=null;
+            try{
+                if(job.cancelled)return;
+                JSONObject cfg=loadConfig();String secret=cfg.optString("key");if(secret.isEmpty())throw new IOException("AI 未启用");
+                URL endpoint=validEndpoint(cfg.getString("endpoint"));
+                if(!kind.equals("chat")&&!kind.equals("letter")&&!kind.equals("test"))throw new IOException("AI 请求类型无效");
+                JSONArray messages=new JSONArray(messagesJson);
+                if(messages.length()<1||messages.length()>40)throw new IOException("AI 消息数量超出限制");
+                for(int n=0;n<messages.length();n++){
+                    JSONObject m=messages.getJSONObject(n);
+                    String role=m.getString("role"),content=m.getString("content");
+                    if(!role.equals("system")&&!role.equals("user")&&!role.equals("assistant"))throw new IOException("AI 消息格式无效");
+                    if(content.length()>30000)throw new IOException("AI 消息过长");
+                }
+                byte[] payload=new JSONObject().put("model",cfg.getString("model")).put("messages",messages).put("stream",stream).toString().getBytes(StandardCharsets.UTF_8);
+                conn=(HttpsURLConnection)endpoint.openConnection();conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(20000);conn.setReadTimeout(45000);
+                job.connection=conn;if(job.cancelled)return;
+                conn.setRequestMethod("POST");conn.setRequestProperty("Content-Type","application/json");
+                conn.setRequestProperty("Accept",stream?"text/event-stream, application/json":"application/json");
+                conn.setRequestProperty("Authorization","Bearer "+secret);conn.setDoOutput(true);conn.setFixedLengthStreamingMode(payload.length);
+                try(OutputStream o=conn.getOutputStream()){o.write(payload);}
+                int status=conn.getResponseCode();
+                if(status<200||status>=300){
+                    if(status==400&&stream)throw new IOException("AI 接口返回 HTTP 400，请检查模型配置或尝试非流式重试");
+                    if(status==401||status==403)throw new IOException("AI 鉴权失败，请检查 API Key 和权限");
+                    if(status==429)throw new IOException("AI 请求受限，请稍后手动重试或检查额度");
+                    if(status>=500)throw new IOException("AI 服务暂时异常（HTTP "+status+"），可稍后手动重试");
+                    throw new IOException("AI 接口返回 HTTP "+status+"，请检查配置或余额");
+                }
+                String reply;
+                try(InputStream in=conn.getInputStream()){
+                    String type=conn.getContentType();
+                    if(type!=null&&type.toLowerCase(java.util.Locale.ROOT).contains("text/event-stream")){
+                        reply=AiStreamReader.read(in,new AiStreamReader.Delta(){public void emit(String delta){emitDelta(job,delta);}},new AiStreamReader.Cancelled(){public boolean get(){return job.cancelled;}});
+                    }else{
+                        String raw=new String(readLimited(in,2*1024*1024),StandardCharsets.UTF_8);
+                        // Some compatible gateways return ordinary JSON for stream=true; never send a second paid request automatically.
+                        reply=new JSONObject(raw).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content");
+                    }
+                }
+                reply=reply.trim();
+                if(reply.isEmpty())throw new IOException("AI 接口返回空白内容");
+                if(reply.length()>16000)reply=reply.substring(0,16000);
+                finishAi(job,reply,"");
+            }catch(Exception e){
+                String msg=e instanceof IOException?e.getMessage():null;
+                if(msg==null||!msg.startsWith("AI "))msg="连接失败，请检查网络、接口和模型配置；可手动重试";
+                finishAi(job,"",msg);
+            }finally{job.connection=null;if(conn!=null)conn.disconnect();}
+        }});
     }
     private JSONObject loadConfig()throws Exception{String x=readVault("ai.vault");return x.isEmpty()?new JSONObject():new JSONObject(x);}
     private URL validEndpoint(String input)throws Exception{
@@ -233,6 +370,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
+        if(request==PORTABLE_EXPORT_REQ||request==PORTABLE_IMPORT_REQ){handlePortableResult(result,data);return;}
         if(request==PHOTO_REQ){
             final String token=photoToken;photoToken=null;
             if(token==null)return;
@@ -265,10 +403,11 @@ public class MainActivity extends Activity {
                 catch(Exception e){js("receiveExportResult","导出失败，请重试");}}});
         }
     }
+    @Override protected void onPause(){if(web!=null&&ENTRY.equals(web.getUrl()))web.evaluateJavascript("window.onNativePause&&window.onNativePause()",null);super.onPause();}
     @Override protected void onResume(){super.onResume();if(web!=null && ENTRY.equals(web.getUrl()))web.evaluateJavascript("window.onNativeResume&&window.onNativeResume()",null);}
     @Override public void onBackPressed(){
         if(web==null){super.onBackPressed();return;}
         web.evaluateJavascript("window.nativeBack?window.nativeBack():false",new android.webkit.ValueCallback<String>(){public void onReceiveValue(String r){if("false".equals(r)||"null".equals(r))MainActivity.super.onBackPressed();}});
     }
-    @Override protected void onDestroy(){destroying=true;worker.shutdownNow();if(web!=null){web.removeJavascriptInterface("ArchiveNative");web.destroy();}super.onDestroy();}
+    @Override protected void onDestroy(){destroying=true;cancelAiJob("");aiWorker.shutdownNow();worker.shutdownNow();if(portablePassword!=null){Arrays.fill(portablePassword,'\0');portablePassword=null;}if(web!=null){web.removeJavascriptInterface("ArchiveNative");web.destroy();}super.onDestroy();}
 }

@@ -68,3 +68,38 @@ button,input,textarea,select{font-size:16px}
 .photo-slot button{position:absolute;top:1px;right:1px;padding:2px 5px;background:#fff9eb;color:#8c392b;border:1px solid #d7be94;border-radius:12px;font-size:12px;min-width:24px;min-height:24px}
 .msg-text{overflow-wrap:anywhere;white-space:pre-wrap}
 .hint{overflow-wrap:anywhere}
+
+/* Beta: same paper palette, compact companion controls, and an explicit consent sheet. */
+.home-starter{margin-bottom:12px}
+.home-starter .chip{font-size:12px}
+.home-note,.home-memory{margin-top:12px}
+.home-note .row{margin-bottom:12px}
+.home-note .muted{display:block;margin-top:3px}
+.home-memory .memory-preview{margin-top:10px;padding:9px 0;border:0;background:transparent}
+.home-memory .memory-preview p{-webkit-line-clamp:2}
+.draft-templates{margin-bottom:15px}
+.draft-save-state{margin-bottom:14px;min-height:38px}
+.draft-details summary{cursor:pointer;font-weight:700;font-size:16px;color:var(--ink);padding:3px 0;min-height:30px}
+.draft-details summary small{margin-left:6px;font-weight:400}
+.draft-details[open] summary{border-bottom:1px solid var(--line);padding-bottom:12px}
+.retry-box{padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#f5e8cd;margin:6px 0 14px}
+.retry-box p{margin:0 0 8px}
+.streaming-msg .msg-text{min-height:40px}
+.composer .stop-ai{font-size:16px}
+.stream-text{white-space:pre-wrap;overflow-wrap:anywhere}
+#modal{max-height:calc(100dvh - 40px);overflow-y:auto;overscroll-behavior:contain;max-width:min(calc(100vw - 40px),380px);padding:17px;box-shadow:0 12px 40px #4e3c2840;background:#fff5df;border:1px solid #d1b584;border-radius:18px}
+#modal::backdrop{background:#382c1f80}
+#modal.custom-modal>form{display:none}
+#modal .consent-head{gap:11px}
+#modal .consent-head .avatar{width:56px;height:56px;border:1px solid #bda77c}
+#modal .consent-head h2{font-family:ArchiveHand,serif;margin:0;font-weight:500;line-height:1.3;font-size:23px}
+#modal .consent-head small{display:block;margin-top:5px}
+#modal .ai-consent p{font-size:14px;line-height:1.65}
+#modal .ai-consent .hint{font-size:12.5px;margin:12px 0}
+.consent-data{padding:12px;border:1px solid #d4be94;border-radius:11px;background:#f7e9c9}
+.consent-data ul{padding-left:17px;margin:7px 0 0;line-height:1.8;font-size:14px;list-style-type:square}
+.consent-data li::marker{color:#7f8e5a}
+#modal .ai-consent .consent-once{background:#e7ecd9;color:#52643f;border:1px solid #c3cfab;border-radius:9px;text-align:center;padding:10px 8px;font-size:12.5px;line-height:1.5}
+#modal .two{grid-template-columns:1fr 1.3fr;gap:8px}
+#modal .two button{font-size:14px;min-height:46px;padding:8px}
+@media(max-width:350px){#modal{padding:12px;max-width:calc(100vw - 24px)}#modal .consent-head h2{font-size:20px}#modal .consent-data{padding:9px}}

@@ -36,7 +36,13 @@ while IFS= read -r -d '' src; do CLASS_FILES+=("$src"); done < <(find "$STAGE/cl
 "$BT/d8" --min-api 24 --lib "$PLATFORM" --output "$STAGE/dex" "${CLASS_FILES[@]}"
 (cd "$STAGE/dex"; zip -q -0 "$STAGE/base.apk" classes*.dex)
 "$BT/zipalign" -f -p 4 "$STAGE/base.apk" "$STAGE/aligned.apk"
-OUT="$HERE/build/TodayArchive-Android-1.0.0-alpha-test.apk"
+OUT="$HERE/build/TodayArchive-Android-1.0.1-beta-test.apk"
+if [[ -n "${ARCHIVE_SIGNING_KEYSTORE:-}" ]]; then
+ OUT="$HERE/build/TodayArchive-Android-1.0.1-beta.apk"
+fi
+if [[ "${ARCHIVE_REQUIRE_RELEASE_SIGNING:-0}" == 1 && -z "${ARCHIVE_SIGNING_KEYSTORE:-}" ]]; then
+ echo "Public release requires stable owner signing." >&2; exit 2
+fi
 if [[ -n "${ARCHIVE_SIGNING_KEYSTORE:-}" ]]; then
  : "${ARCHIVE_SIGNING_ALIAS:?Set ARCHIVE_SIGNING_ALIAS}"
  : "${ARCHIVE_SIGNING_PASSWORD:?Set ARCHIVE_SIGNING_PASSWORD}"
@@ -49,7 +55,12 @@ else
  fi
  "$BT/apksigner" sign --ks "$DEBUG_KEY" --ks-key-alias todayarchive-test --ks-pass pass:android --key-pass pass:android --out "$OUT" "$STAGE/aligned.apk"
 fi
-"$BT/apksigner" verify --verbose --print-certs "$OUT"
+CERT_OUTPUT=$("$BT/apksigner" verify --verbose --print-certs "$OUT")
+printf "%s\n" "$CERT_OUTPUT"
+if [[ -n "${ARCHIVE_EXPECTED_CERT_SHA256:-}" ]]; then
+ actual=$(printf "%s\n" "$CERT_OUTPUT" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+ [[ "$actual" == "$ARCHIVE_EXPECTED_CERT_SHA256" ]] || { echo "Signing certificate does not match the pinned release certificate." >&2; exit 3; }
+fi
 "$BT/zipalign" -c -p 4 "$OUT"
 sha256sum "$OUT" | tee "$OUT.sha256"
 echo "APK: $OUT"
