@@ -18,19 +18,19 @@ import {
 
 @Extend(TextInput)
 function fInput() {
-  .width('100%').height(40).fontSize(14).fontColor('#4e3422').backgroundColor('#fffdf6')
-  .border({ width: 1, color: '#cbb89b' }).borderRadius(7).padding({ left: 8, right: 8 })
+  .width('100%').height(44).fontSize(14).fontColor('#513824').backgroundColor('#fff9eb')
+  .border({ width: 1, color: '#cbb89b' }).borderRadius(10).padding({ left: 8, right: 8 })
 }
 
 @Extend(TextArea)
 function fArea() {
-  .width('100%').fontSize(14).fontColor('#4e3422').backgroundColor('#fffdf6')
-  .border({ width: 1, color: '#cbb89b' }).borderRadius(7).padding(8)
+  .width('100%').fontSize(14).fontColor('#513824').backgroundColor('#fff9eb')
+  .border({ width: 1, color: '#cbb89b' }).borderRadius(10).padding(8)
 }
 
 @Extend(Button)
 function fbtn() {
-  .fontSize(13).fontColor('#4e3422').backgroundColor('#fff7e7')
+  .fontSize(13).fontColor('#513824').backgroundColor('#fff9eb').constraintSize({ minHeight: 34 })
   .border({ width: 1, color: '#e2ceb0' }).borderRadius(9)
   .padding({ left: 12, right: 12, top: 8, bottom: 8 })
 }
@@ -60,6 +60,51 @@ interface Snapshot {
   stamp: string
 }
 
+@Component
+struct PublicRecordThumb {
+  photoId: string = ''
+  @State thumb: image.PixelMap | undefined = undefined
+  private gone: boolean = false
+
+  aboutToAppear(): void { this.loadThumb() }
+  aboutToDisappear(): void {
+    this.gone = true
+    this.thumb?.release()
+    this.thumb = undefined
+  }
+
+  private async loadThumb(): Promise<void> {
+    try {
+      const bytes = await archiveVault.readImage(this.photoId, false)
+      const content: ArrayBuffer = bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer
+      const source = image.createImageSource(content)
+      try {
+        const info = await source.getImageInfo()
+        const w = info.size.width
+        const h = info.size.height
+        if (w < 1 || h < 1 || w > 16000 || h > 16000 || w*h > 32000000) { return }
+        const scale = Math.min(1, 160 / Math.max(w,h))
+        const thumb = await source.createPixelMap({ desiredSize: { width: Math.max(1,Math.round(w*scale)),height:Math.max(1,Math.round(h*scale)) } })
+        if (this.gone) { await thumb.release() } else { this.thumb = thumb }
+      } finally {
+        await source.release()
+        bytes.fill(0)
+        new Uint8Array(content).fill(0)
+      }
+    } catch (_) {}
+  }
+
+  build() {
+    Stack() {
+      if (this.thumb !== undefined) {
+        Image(this.thumb).width(82).height(76).objectFit(ImageFit.Cover).borderRadius(8)
+      } else {
+        Image($rawfile('icons/records.png')).width(32).height(32).objectFit(ImageFit.Contain)
+      }
+    }.width(82).height(76).borderRadius(8).backgroundColor('#f3e6ce')
+  }
+}
+
 @Entry
 @Component
 struct Index {
@@ -86,8 +131,8 @@ struct Index {
   @State pendingTab: number = -1
   @State working: boolean = false
   @State message: string = ''
-  @State tab: number = 0
-  @State view: number = 0
+  @State @Watch('resetPageScroll') tab: number = 0
+  @State @Watch('resetPageScroll') view: number = 0
   @State editingId: string = ''
   @State selected: Diary | undefined = undefined
   @State titleText: string = ''
@@ -136,8 +181,8 @@ struct Index {
   private readonly costs: number[] = [0,5,30,80,150,300]
   private readonly decorNames: string[] = ['档案簿','盆栽','照片墙','藏书架','猫窝','星灯']
   private readonly marks: number[] = [1,3,10,30,50,100]
-  private readonly papers: string[] = ['#f9ecd4','#e1eee5','#fae4e0']
-  @State shelf: number = 0
+  private readonly papers: string[] = ['#faf0dd','#e1eee5','#fae4e0']
+  @State @Watch('resetPageScroll') shelf: number = 0
   @State note: string = ''
   @State due: string = shiftDay(localDate(new Date()), 1)
   @State opened: string = ''
@@ -145,6 +190,28 @@ struct Index {
   @State birthday: string = ''
   @State outfit: number = 0
   @State season: number = 0
+  @State chosenPhase: number = -1
+  private wardrobeFromProfile: boolean = false
+  private readonly pageScroller: Scroller = new Scroller()
+
+  private resetPageScroll(): void {
+    try { this.pageScroller.scrollTo({ xOffset: 0, yOffset: 0 }) } catch (_) {}
+  }
+
+  private visiblePhase(): number {
+    return this.chosenPhase >= 0 && this.chosenPhase <= 3 ? this.chosenPhase : this.phase
+  }
+
+  private selectScenePhase(phase: number): void {
+    this.chosenPhase = phase
+    this.remember('scenePhase', phase)
+    this.refreshDesk()
+  }
+
+  private selectSeason(season: number): void {
+    this.season = season
+    this.remember('season', season)
+  }
   @State paperMode: number = 0
   @State readingSize: number = 15
   @State visitsBefore: string = ''
@@ -180,6 +247,7 @@ struct Index {
     this.decor = p.getSync('decor', -1) as number
     this.outfit = p.getSync('outfit', 0) as number
     this.season = p.getSync('season', 0) as number
+    this.chosenPhase = p.getSync('scenePhase', -1) as number
     this.readingSize = p.getSync('size', 15) as number
     this.paperMode = p.getSync('theme', 0) as number
     this.giftPoints = p.getSync('giftPoints', 0) as number
@@ -303,7 +371,7 @@ struct Index {
 
   private moodColor(day: string): string {
     const mood: string = this.dayMood(day)
-    if (!mood) { return '#fff7e7' }
+    if (!mood) { return '#fff9eb' }
     const index: number = MOODS.indexOf(mood)
     return index < 0 ? '#ecd5aa' : ['#f8d686','#c5dabf','#f6b894','#c3d4e6','#e9a093','#d1c7dc','#dfbfa3','#d8d5cd'][index]
   }
@@ -551,7 +619,7 @@ struct Index {
   }
 
   @State displayedPhoto: image.PixelMap | undefined = undefined
-  @State badgeOpen: number = -1
+  @State @Watch('resetPageScroll') badgeOpen: number = -1
   @State booted: boolean = false
   @State rewards: RewardHistory = { visits: [], badges: [] }
   @State pokeCount: number = 0
@@ -571,10 +639,10 @@ struct Index {
   private store?: ArchiveStore
   private timer: number = -1
   private readonly serif: string = 'ArchiveHand'
-  private readonly ink: string = '#4e3422'
-  private readonly muted: string = '#725136'
-  private readonly paper: string = '#f9ecd4'
-  private readonly green: string = '#68774a'
+  private readonly ink: string = '#513824'
+  private readonly muted: string = '#78664e'
+  private readonly paper: string = '#faf0dd'
+  private readonly green: string = '#687a4c'
   private readonly flags: string[] = ['清晨', '午后', '黄昏', '深夜']
   private readonly faces: string[] = ['正常', '开心', '傲娇', '鼓脸', '害羞', '困倦', '惊讶', '关心', '无语', '阿巴阿巴']
 
@@ -712,7 +780,7 @@ struct Index {
       }
       return '傲娇'
     }
-    return this.phase === 3 ? '困倦' : '正常'
+    return this.visiblePhase() === 3 ? '困倦' : '正常'
   }
 
   private dialogueFace(): string {
@@ -879,6 +947,8 @@ struct Index {
       this.message = ''
       return
     }
+    if (v === 19) { this.view = this.wardrobeFromProfile ? 0 : 17; this.shelf = 0; return }
+    if (v === 20) { this.view = 9; return }
     if (v === 0) {
       this.changeTab(0)
       return
@@ -1531,13 +1601,13 @@ struct Index {
   }
 
   private archiveImage(): Resource {
-    if (this.phase === 0) {
+    if (this.visiblePhase() === 0) {
       return $rawfile('archives-morning.webp')
     }
-    if (this.phase === 2) {
+    if (this.visiblePhase() === 2) {
       return $rawfile('archives-dusk.webp')
     }
-    if (this.phase === 3) {
+    if (this.visiblePhase() === 3) {
       return $rawfile('archives-night.webp')
     }
     return $rawfile('archives-noon.webp')
@@ -1546,7 +1616,7 @@ struct Index {
   private homeHeroHeight(): number {
     // Reference: 369 visible image pixels over 472 content pixels.
     // Never expand to fill whitespace left by an empty or shorter task list.
-    return Math.round(this.contentWidth * 369 / 472)
+    return Math.round(this.contentWidth / 1.29)
   }
 
   private secondaryHeroHeight(): number {
@@ -1753,18 +1823,37 @@ struct Index {
     .clip(true)
   }
 
+  private pageTitle(): string {
+    if (this.view === 0) {
+      if (this.tab === 1) { return '时光手账' }
+      if (this.tab === 2) { return this.badgeOpen >= 0 ? '成就详情' : '成就收藏册' }
+      return '我的档案'
+    }
+    if (this.view === 1) { return this.editingId ? '编辑档案' : '新建档案' }
+    if (this.view === 5) { return this.profileFromMe ? '编辑资料' : '写在扉页' }
+    if (this.view === 14) { return this.taskId ? '编辑任务' : '新建任务' }
+    if (this.view === 17) { return ['档案馆小屋','时光信箱','专注时钟','生活周报','档案整理','手账偏好'][this.shelf] }
+    if (this.view === 19) { return '星璃衣橱 / 时节' }
+    if (this.view === 20) { return '桌面服务卡片' }
+    return ['', '', '档案详情', '私密存档', '每日任务', '', '存档日历', '聊几句', '第一次见面',
+      '应用设置', '心情统计', '隐私设置', '重要回忆', '搜索与筛选', '', '存档回执', '验证身份'][this.view] || '今日已存档'
+  }
+
   @Builder
   Head(title: string, back: boolean) {
-    Column() {
-      Text('✦ 时光档案馆').fontSize(10).letterSpacing(2).fontWeight(FontWeight.Bold).fontColor('#77573a').lineHeight(15).width('100%')
-      Text(title).fontSize(31).lineHeight(40).fontFamily(this.serif).fontWeight(FontWeight.Bold).fontColor('#573922').width('100%').margin({ top: 7, bottom: 12 })
+    Row({ space: 8 }) {
       if (back) {
-        Button('‹ 返回').fontSize(12).height(30).padding({ left: 9, right: 9 }).backgroundColor('#fff7e7')
-          .fontColor('#4e3422').border({ width: 1, color: '#d6b98b' }).borderRadius(9).margin({ bottom: 10 }).alignSelf(ItemAlign.Start)
-          .enabled(!this.working)
-          .onClick((): void => { this.back() })
+        Button('‹').fontSize(28).fontColor(this.ink).backgroundColor(Color.Transparent).width(36).height(42)
+          .padding(0).enabled(!this.working).accessibilityText('返回')
+          .onClick(() => {
+            if (this.view === 0 && this.badgeOpen >= 0) { this.badgeOpen = -1 }
+            else { this.back() }
+          })
       }
-    }.width('100%').alignItems(HorizontalAlign.Start)
+      Text(title).fontSize(23).fontFamily(this.serif).fontWeight(FontWeight.Bold).fontColor(this.ink)
+        .layoutWeight(1).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+    }.width('100%').height(62).padding({ left: 14, right: 14 }).backgroundColor('#f3e6ce')
+      .border({ width: { bottom: 1 }, color: '#d6c39d' })
   }
 
   @Builder
@@ -1772,10 +1861,10 @@ struct Index {
     Column({ space: 5 }) {
       Text(title).fontSize(16).fontWeight(FontWeight.Bold).fontColor(this.ink).width('100%')
       if (body.length > 0) {
-        Text(body).fontSize(14).lineHeight(21).fontColor('#4e3422').width('100%')
+        Text(body).fontSize(14).lineHeight(21).fontColor('#513824').width('100%')
       }
-    }.width('100%').padding(13).margin({ top: 10 }).backgroundColor('#f8ecd5')
-      .border({ width: 1, color: '#bc9a6c' }).borderRadius(11).alignItems(HorizontalAlign.Start)
+    }.width('100%').padding(13).margin({ top: 10 }).backgroundColor('#fff9eb')
+      .border({ width: 1, color: '#d6c39d' }).borderRadius(11).alignItems(HorizontalAlign.Start)
   }
 
   @Builder
@@ -1784,10 +1873,11 @@ struct Index {
       Text('✦ 时光档案馆').fontSize(10).letterSpacing(2).fontWeight(FontWeight.Bold).fontColor('#77573a').width('100%').textAlign(TextAlign.Center)
       Text('今日已存档').fontSize(40).lineHeight(46).fontFamily(this.serif).fontWeight(FontWeight.Bold).letterSpacing(2.4).fontColor('#573922').width('100%').textAlign(TextAlign.Center).margin({ top: 7, bottom: 12 })
       Column({ space: 6 }) {
-        Image($r('app.media.app_icon')).width(118).height(118).borderRadius(24).margin({ bottom: 9 })
+        Image($rawfile('archives-noon.webp')).width('100%').aspectRatio(1.5).objectFit(ImageFit.Cover)
+          .borderRadius(13).border({ width: 1, color: '#caab79' }).margin({ bottom: 9 })
         Text('每个普通的今天，都值得被保存。').fontSize(16).lineHeight(25).fontColor(this.ink).textAlign(TextAlign.Center)
         Text('时光档案馆 · 本地离线手账').fontSize(16).lineHeight(25).fontColor(this.muted).textAlign(TextAlign.Center)
-        Button('翻开档案簿').fontSize(15).fontColor('#fff8e9').backgroundColor(this.green).borderRadius(9)
+        Button('翻开档案簿').fontSize(15).fontColor('#fff8e9').backgroundColor(this.green).borderRadius(10).width('100%')
           .height(46).padding({ left: 12, right: 12 }).margin({ top: 11 })
           .enabled(this.ready)
           .onClick((): void => {
@@ -1805,38 +1895,79 @@ struct Index {
             Button('重试载入').fbtn().height(38).onClick((): void => { this.load() })
           }
         }
-      }.width('88%').padding({ left: 12, right: 12, top: 20, bottom: 20 })
-        .backgroundColor('#fbecd2').border({ width: 1, color: '#b99360' }).borderRadius(16)
-        .shadow({ radius: 10, color: '#d8c39b', offsetX: 0, offsetY: 3 })
-    }.width('100%').height('100%').justifyContent(FlexAlign.Center).padding({ left: 16, right: 16 }).backgroundColor('#f5e3bc')
+      }.width('100%').padding({ left: 6, right: 6, top: 6, bottom: 10 })
+    }.width('100%').height('100%').justifyContent(FlexAlign.Center).padding({ left: 16, right: 16 }).backgroundColor(this.paper)
   }
 
   @Builder
   NavItem(label: string, icon: string, index: number) {
     Column({ space: 1 }) {
       Image($rawfile('icons/' + icon + '.png')).width(27).height(27).objectFit(ImageFit.Contain).blendMode(BlendMode.MULTIPLY)
-      Text(label).fontSize(12).fontFamily(this.serif).fontColor(this.view === 0 && this.badgeOpen < 0 && this.tab === index ? '#435236' : '#67482d')
+      Text(label).fontSize(12).fontFamily(this.serif).fontColor(this.tab === index ? '#435236' : '#67482d')
     }.layoutWeight(1).height(51).justifyContent(FlexAlign.Center).padding({ top: 4, bottom: 3 })
-      .backgroundColor(this.view === 0 && this.badgeOpen < 0 && this.tab === index ? '#edddb9' : Color.Transparent)
+      .backgroundColor(this.tab === index ? '#edddb9' : Color.Transparent)
       .borderRadius(7)
-      .border({ width: { bottom: this.view === 0 && this.badgeOpen < 0 && this.tab === index ? 3 : 0 }, color: '#788957' })
+      .border({ width: { bottom: this.tab === index ? 3 : 0 }, color: '#788957' })
       .onClick((): void => {
         this.changeTab(index)
       })
+  }
+
+  private seasonTone(): number {
+    const name = this.seasonName()
+    if (name === '流萤') { return 0.78 }
+    if (name === '中秋') { return 0.88 }
+    if (name === '初雪' || name === '樱花') { return 1.06 }
+    return 1
+  }
+
+  private seasonSaturation(): number {
+    const name = this.seasonName()
+    return name === '初雪' ? 0.67 : name === '枫叶' || name === '圣诞' || name === '新春' ? 1.17 : 1
+  }
+
+  private seasonWash(): string {
+    const name = this.seasonName()
+    if (name === '初雪') { return '#55C7E3F7' }
+    if (name === '樱花') { return '#23FFD5DC' }
+    if (name === '枫叶') { return '#28E9A867' }
+    if (name === '流萤') { return '#22718C55' }
+    if (name === '中秋') { return '#227F7AAB' }
+    return '#00000000'
+  }
+
+  @Builder
+  SceneDecoration(heroHeight: number) {
+    if (this.seasonName() !== '') {
+      Row().width('100%').height(heroHeight).backgroundColor(this.seasonWash()).hitTestBehavior(HitTestMode.None)
+      Image($rawfile('seasons/' + this.seasonName() + '.svg')).width('100%').height(heroHeight)
+        .objectFit(ImageFit.Fill).scale({ x: this.seasonName() === '中秋' ? 1.35 : 1.15, y: 1.13, centerX: '15%', centerY: '0%' })
+        .translate({ x: this.seasonName() === '新春' ? 30 : 0 }).hitTestBehavior(HitTestMode.None)
+      if (['樱花','流萤','枫叶','初雪','新春'].includes(this.seasonName())) {
+        Image($rawfile('seasons/' + this.seasonName() + '.svg')).width('100%').height(heroHeight)
+          .objectFit(ImageFit.Fill).scale({ x: -1.06, y: 1.02, centerX: '50%', centerY: '0%' })
+          .translate({ x: this.seasonName() === '新春' ? -30 : -8, y: this.seasonName() === '初雪' ? 14 : 0 })
+          .opacity(0.88).hitTestBehavior(HitTestMode.None)
+      }
+      if (this.seasonName() === '初雪') {
+        Image($rawfile('seasons/初雪.svg')).width('86%').height(heroHeight * 0.8)
+          .position({ left: '2%', top: '15%' }).objectFit(ImageFit.Fill).opacity(0.70).hitTestBehavior(HitTestMode.None)
+      }
+      Text(this.seasonName()).fontSize(12).fontColor(this.ink).backgroundColor('#E8FFF9EB')
+        .border({ width: 1, color: '#c8b48d' }).borderRadius(9).padding({ left: 10, right: 10, top: 4, bottom: 4 })
+        .position({ left: 9, top: 8 }).hitTestBehavior(HitTestMode.None)
+    }
   }
 
   @Builder
   Hero(heroHeight: number) {
     Stack({ alignContent: Alignment.TopStart }) {
       Image(this.archiveImage()).width('100%').height(heroHeight).objectFit(ImageFit.Cover).alt($rawfile('archives-noon.webp'))
-        .hitTestBehavior(HitTestMode.None)
-      Text(this.flags[this.phase] + '档案馆').fontSize(9).fontColor('#fff9ea').backgroundColor('#B84C3728')
-        .padding({ left: 8, right: 8, top: 4, bottom: 4 }).borderRadius(20).position({ top: 7, right: 8 })
+        .brightness(this.seasonTone()).saturate(this.seasonSaturation()).hitTestBehavior(HitTestMode.None)
+      this.SceneDecoration(heroHeight)
+      Text(this.flags[this.visiblePhase()] + '档案馆').fontSize(11).fontColor('#fff9ea').backgroundColor('#B84C3728')
+        .padding({ left: 10, right: 10, top: 4, bottom: 4 }).borderRadius(16).position({ top: 9, right: 8 })
       if (this.view === 0) {
-        if (this.seasonName()) {
-          Image($rawfile('seasons/' + this.seasonName() + '.svg')).width('100%').height(heroHeight)
-            .objectFit(ImageFit.Fill).hitTestBehavior(HitTestMode.None)
-        }
         if (this.decor >= 0 && this.book.created >= this.marks[this.decor]) {
           Image($rawfile('decor/item' + this.decor + '.svg')).width(55).height(50).position({ bottom: 7, left: '33%' })
             .onClick(() => { this.flash('收藏：' + this.decorNames[this.decor]) })
@@ -1844,66 +1975,56 @@ struct Index {
         Column() {}.width('22%').height('21%').position({ left: '21%', top: '40%' }).accessibilityText('窗边的猫')
           .onClick(() => { this.flash('喵！窗台巡逻员正在打盹。') })
         Column() {}.width('26%').height('18%').position({ left: '8%', top: '3%' }).accessibilityText('看看窗外')
-          .onClick(() => { this.flash(['晨光刚爬上窗沿。','阳光把书页晒得暖暖的。','晚霞像一枚橘色邮票。','窗外还有一颗星星没睡。'][this.phase]) })
+          .onClick(() => { this.flash(['晨光刚爬上窗沿。','阳光把书页晒得暖暖的。','晚霞像一枚橘色邮票。','窗外还有一颗星星没睡。'][this.visiblePhase()]) })
         Column() {}.width('15%').height('16%').position({ left: '68%', top: '74%' }).accessibilityText('桌上的杯子')
           .onClick(() => { this.flash('今天喝的是桂花茶，你也来一杯？') })
         Column() {}.width('29%').height('41%').position({ right: '8%', top: '20%' }).accessibilityText('长按星璃')
           .gesture(LongPressGesture().onAction(() => { this.flash('嘘，书架后面藏着我的第一封信。') }))
         Button() {
-          Text(this.phase === 3 ? '这么晚了，还想存点什么？' : '今天想存下什么？')
-            .fontSize(15).fontWeight(FontWeight.Bold).fontColor('#5a3b22').textAlign(TextAlign.Center)
-            .padding({ left: 13, right: 13, bottom: 4 }).maxLines(2)
-        }.width(this.phase === 3 ? '52%' : '40.5%').height(this.phase === 3 ? 54 : 49)
-          .padding(0).backgroundColor(Color.Transparent)
-          .backgroundImage($rawfile('replica/speech-bubble.png'), ImageRepeat.NoRepeat)
-          .backgroundImageSize({ width: '100%', height: '100%' })
-          .position({ top: heroHeight * 0.23, left: '4%' })
+          Text(this.visiblePhase() === 3 ? '这么晚了，还想存点什么？' : '今天想存下什么？')
+            .fontSize(17).fontFamily(this.serif).fontColor(this.ink).textAlign(TextAlign.Center)
+            .padding({ left: 11, right: 11 }).maxLines(2)
+        }.constraintSize({ maxWidth: '68%' }).height(46).padding(0).backgroundColor('#fff1d8')
+          .border({ width: 2, color: '#a47e49' }).borderRadius(25).position({ top: heroHeight * 0.19, left: 15 })
           .accessibilityText('和她说句话')
-          .onClick((): void => { this.view = 7; this.dialogueIndex = 0; this.message = '' })
+          .onClick(() => { this.view = 7; this.dialogueIndex = 0; this.message = '' })
+        Button('与' + this.book.keeper + '聊天').fontSize(13).fontWeight(FontWeight.Bold).fontColor(this.ink)
+          .backgroundColor('#fff1d8').border({ width: 1, color: '#c4a06a' }).borderRadius(12).height(34)
+          .padding({ left: 10, right: 10 }).position({ left: 10, bottom: 9 }).onClick(() => { this.openAIChat() })
       }
-      Text('戳一戳').fontSize(11).fontColor('#5a3b22').backgroundColor('#fcf0db').border({ width: 1, color: '#ae8a5b' })
-        .borderRadius(7).padding({ left: 8, right: 8, top: 4, bottom: 4 }).position({ bottom: 8, right: 9 })
-        .onClick((): void => { this.poke() })
+      Button('戳一戳').fontSize(13).fontColor(this.ink).backgroundColor('#fcf0db')
+        .border({ width: 1, color: '#ae8a5b' }).borderRadius(20).height(34)
+        .padding({ left: 10, right: 10 }).position({ bottom: 9, right: 10 }).onClick(() => { this.poke() })
       if (this.homeFace() !== '正常') {
-        Text(this.book.keeper + ' · ' + this.homeFace()).fontSize(10).fontColor('#5e4026').backgroundColor('#fff0d7')
-          .border({ width: 1, color: '#bc9b68' }).borderRadius(14).padding({ left: 7, right: 7, top: 3, bottom: 3 })
-          .position({ bottom: 8, left: 9 })
-        Stack() { this.Face(this.homeFace(), 62, false) }.position({ bottom: 36, right: 8 })
+        Column({ space: 3 }) {
+          this.Face(this.homeFace(), 70, false)
+          Text(this.book.keeper + ' · ' + this.homeFace()).fontSize(11).fontColor('#5e4026').backgroundColor('#fff0d7')
+            .border({ width: 1, color: '#bc9b68' }).borderRadius(14).padding({ left: 7, right: 7, top: 2, bottom: 2 })
+        }.position({ bottom: 50, right: 10 }).hitTestBehavior(HitTestMode.None)
       }
     }.width('100%').height(heroHeight).clip(true).backgroundColor('#cda57a')
   }
 
   @Builder
   Mast() {
-    Stack({ alignContent: Alignment.TopStart }) {
-      Column() {
-        Image($rawfile('replica/title-ink.png')).width(184).height(34).objectFit(ImageFit.Contain)
-          .accessibilityText('今日已存档').margin({ top: 6, bottom: 12 })
-        Row({ space: 6 }) {
-          Text('Lv.' + this.level().toString()).fontSize(12).fontColor('#5a3d26').backgroundColor('#faecd4').borderRadius(12)
-            .padding({ left: 6, right: 6, top: 2, bottom: 2 })
-            .border({ width: { right: 1 }, color: '#b28d62' })
-          Stack({ alignContent: Alignment.Start }) {
-            Row().width('100%').height(5).backgroundColor('#f8edda')
-              .border({ width: 0.5, color: '#a99272' }).borderRadius(3)
-            if (this.xp() % 100 > 0) {
-              Row().width((this.xp() % 100).toString() + '%').height(5).backgroundColor('#71875a').borderRadius(3)
-            }
-          }.layoutWeight(1).height(8)
-          Text((this.xp() % 100).toString() + ' / 100 XP').fontSize(11).fontColor('#5a3d26')
-        }.width('100%').constraintSize({ maxWidth: 305 }).alignSelf(ItemAlign.Start)
-          .backgroundColor('#f8e3c2').border({ width: 1, color: '#b28d62' }).borderRadius(24).padding({ right: 7, top: 2, bottom: 2 })
-      }.width('100%').height(91).padding({ left: 14, right: 14, top: 9, bottom: 7 }).alignItems(HorizontalAlign.Start)
+    Row() {
+      Image($rawfile('replica/title-ink.png')).width(202).height(39).objectFit(ImageFit.Contain).accessibilityText('今日已存档')
+      Blank()
+      Button() { Image($rawfile('icons/gear.png')).width(27).height(27).objectFit(ImageFit.Contain) }
+        .width(38).height(42).backgroundColor(Color.Transparent).padding(2)
+        .accessibilityText('设置').onClick(() => { this.view = 9; this.message = '' })
+    }.width('100%').height(62).padding({ left: 14, right: 14 }).backgroundColor('#f3e6ce')
+      .border({ width: { bottom: 1 }, color: '#d6c39d' })
+  }
 
-      Image($rawfile('replica/leaf-soft.png')).width(111).height(67).objectFit(ImageFit.Fill)
-        .hitTestBehavior(HitTestMode.None).opacity(0.85).blendMode(BlendMode.MULTIPLY).position({ top: 0, right: '12%' })
-      Button() {
-        Image($rawfile('icons/gear.png')).width(20).height(20).blendMode(BlendMode.MULTIPLY)
-      }
-      .width(34).height(34).backgroundColor('#f9e6c8').border({ width: 1, color: '#9d734b' }).borderRadius(17).padding(0)
-      .position({ top: 10, right: 11 })
-      .onClick((): void => { this.view = 9; this.message = '' })
-    }.width('100%').backgroundColor('#fae9cc')
+  @Builder
+  HomeXP() {
+    Row({ space: 8 }) {
+      Text('Lv.' + this.level()).fontSize(12).fontColor(this.ink).backgroundColor('#fff9eb').borderRadius(20)
+        .padding({ left: 9, right: 9, top: 3, bottom: 3 }).border({ width: 1, color: '#d6c39d' })
+      Progress({ value: this.xp() % 100, total: 100 }).color('#768b59').backgroundColor('#e5d7bb').layoutWeight(1).height(7)
+      Text((this.xp() % 100).toString() + ' / 100 XP').fontSize(12).fontColor(this.muted)
+    }.width('100%').height(42).padding({ left: 12, right: 12 }).backgroundColor('#f3e6ce')
   }
 
   @Builder
@@ -1958,40 +2079,9 @@ struct Index {
       this.Box('星璃的旧书签', this.tier() >= 3 ? '我刚来这里的时候，书架上空空的。你写下的每一天，都是这间小屋的灯。' :
         '第一张书签是窗台那只猫叼来的。上面只写了两个字，明天。')
     }
-    this.ShelfTitle('星璃的衣橱')
-    Flex({ wrap: FlexWrap.Wrap }) {
-      ForEach(this.outfits, (label: string, n: number) => {
-        Column({ space: 5 }) {
-          this.Portrait(n, 68)
-          Text(label).fontFamily(this.serif).fontColor(this.ink).fontSize(14)
-          Text(this.outfit === n ? '穿戴中' : (this.bonds() >= this.costs[n] ? '换上' : '好感 ' + this.costs[n]))
-            .fontColor(this.green).fontSize(12)
-        }.width('33%').padding(6).borderRadius(9).backgroundColor(this.outfit === n ? '#ead5ae' : Color.Transparent)
-          .onClick(() => {
-            if (this.bonds() < this.costs[n]) { this.flash('多来看看我，再解锁这套衣服吧。'); return }
-            this.outfit = n
-            this.remember('outfit', n)
-          })
-      }, (name: string) => name)
-    }
-    this.ShelfTitle('小屋收藏')
-    Text('随存档数点亮 · ' + this.book.created + ' 篇').fontSize(13).fontColor(this.muted).width('100%')
-    Flex({ wrap: FlexWrap.Wrap }) {
-      ForEach(this.decorNames, (name: string, n: number) => {
-        Button(name + (this.book.created >= this.marks[n] ? (this.decor === n ? ' ✓' : '') : ' · ' + this.marks[n] + ' 篇'))
-          .fbtn().margin(3).enabled(this.book.created >= this.marks[n]).onClick(() => {
-            this.decor = this.decor === n ? -1 : n
-            this.remember('decor', this.decor)
-          })
-      })
-    }
-    this.ShelfTitle('窗外时节')
-    Flex({ wrap: FlexWrap.Wrap }) {
-      ForEach(['随月份','原景','樱花','流萤','枫叶','初雪','新春','中秋','圣诞'], (label: string, n: number) => {
-        Button(label).fbtn().backgroundColor(this.season === n ? '#dbdfb8' : '#fff7e7').margin(3)
-          .onClick(() => { this.season = n; this.remember('season', n) })
-      })
-    }
+    Button('与星璃自由聊天 · AI').fbtn().width('100%').backgroundColor(this.green).fontColor('#fff9eb')
+      .margin({ top: 14 }).onClick(() => { this.openAIChat() })
+    Button('星璃衣橱 / 时节').fbtn().width('100%').margin({ top: 10 }).onClick(() => { this.wardrobeFromProfile = false; this.view = 19 })
     this.ShelfTitle('生日 · 月-日')
     Row({ space: 8 }) {
       TextInput({ text: this.birthInput, placeholder: '例如 06-18，留空可清除' }).maxLength(5).fInput().layoutWeight(1)
@@ -2006,7 +2096,68 @@ struct Index {
   }
 
   @Builder
+  Wardrobe() {
+    Column() {
+    this.ShelfTitle('星璃的衣橱')
+    Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
+      ForEach(this.outfits, (label: string, n: number) => {
+        Column({ space: 5 }) {
+          this.Portrait(n, 68)
+          Text(label).fontFamily(this.serif).fontColor(this.ink).fontSize(14)
+          Text(this.outfit === n ? '穿戴中' : (this.bonds() >= this.costs[n] ? '换上' : '好感 ' + this.costs[n]))
+            .fontColor(this.green).fontSize(12)
+        }.width('31.5%').padding(10).borderRadius(10).margin({ bottom: 8 })
+          .border({ width: this.outfit === n ? 2 : 1, color: this.outfit === n ? this.green : '#d6c39d' })
+          .backgroundColor(this.outfit === n ? '#e5e8d2' : '#fff9eb')
+          .onClick(() => {
+            if (this.bonds() < this.costs[n]) { this.flash('多来看看我，再解锁这套衣服吧。'); return }
+            this.outfit = n
+            this.remember('outfit', n)
+          })
+      }, (name: string) => name)
+    }
+    this.ShelfTitle('档案馆时节')
+    Flex({ wrap: FlexWrap.Wrap }) {
+      ForEach([0,1,2,3,4,5,7,8,6], (n: number) => {
+        Button(['随月份','无','樱花','流萤','枫叶','初雪','新春','中秋','圣诞'][n]).fbtn()
+          .backgroundColor(this.season === n ? '#e5e8d2' : '#fff9eb').borderRadius(18).margin(3)
+          .onClick(() => { this.selectSeason(n) })
+      })
+    }
+
+    Text(this.seasonName() === '' ? '原始小屋' : '当前时节 · ' + this.seasonName())
+      .fontSize(13).fontWeight(FontWeight.Bold).fontColor(this.green).width('100%').margin({ top: 8, bottom: 8 })
+    Stack({ alignContent: Alignment.TopStart }) {
+      Image(this.archiveImage()).width('100%').aspectRatio(1.5).objectFit(ImageFit.Contain)
+        .brightness(this.seasonTone()).saturate(this.seasonSaturation())
+      this.SceneDecoration(Math.round(Math.max(1, this.contentWidth - 32) / 1.5))
+    }.width('100%').aspectRatio(1.5).clip(true).borderRadius(11)
+    Flex({ wrap: FlexWrap.Wrap }) {
+      ForEach([-1,0,1,2,3], (phase: number) => {
+        Button(phase < 0 ? '随时间' : ['清晨','午后','黄昏','夜晚'][phase]).fbtn().borderRadius(18)
+          .backgroundColor(this.chosenPhase === phase ? '#e5e8d2' : '#fff9eb').margin(3)
+          .onClick(() => { this.selectScenePhase(phase) })
+      })
+    }.width('100%').margin({ top: 8 })
+    Text('时节和时段将同步到小屋。选择随时间可恢复自动切换。')
+      .fontSize(12).fontColor(this.muted).width('100%')
+    this.ShelfTitle('小屋收藏')
+    Text('随存档数点亮 · ' + this.book.created + ' 篇').fontSize(13).fontColor(this.muted).width('100%')
+    Flex({ wrap: FlexWrap.Wrap }) {
+      ForEach(this.decorNames, (name: string, n: number) => {
+        Button(name + (this.book.created >= this.marks[n] ? (this.decor === n ? ' ✓' : '') : ' · ' + this.marks[n] + ' 篇'))
+          .fbtn().margin(3).enabled(this.book.created >= this.marks[n]).onClick(() => {
+            this.decor = this.decor === n ? -1 : n
+            this.remember('decor', this.decor)
+          })
+      })
+    }
+    }.width('100%')
+  }
+
+  @Builder
   Mailbox() {
+    Column({ space: 5 }) {
     this.ShelfTitle('写给未来的自己')
     Text('普通信件，按本机日期拆封。请勿填写敏感内容。').fontSize(12).fontColor(this.muted).width('100%')
     TextArea({ text: this.note, placeholder: '等你读到这里的时候……' }).fArea().height(144).maxLength(1200)
@@ -2019,6 +2170,7 @@ struct Index {
     }.margin({ top: 10 })
     Button('盖上火漆 · 封存').fbtn().backgroundColor('#934832').fontColor('#fff4da').width('100%')
       .enabled(!this.working).margin({ top: 12 }).onClick(() => { this.sendLetter() })
+    }.width('100%').padding(15).backgroundColor('#fff9eb').border({ width: 1, color: '#d6c39d' }).borderRadius(13)
     this.ShelfTitle('寄存的信 · ' + this.book.letters.length)
     ForEach(this.book.letters, (letter: Letter) => {
       Column({ space: 8 }) {
@@ -2047,7 +2199,7 @@ struct Index {
         .fontColor(this.muted).fontSize(14)
       Text(this.focus.end ? Math.floor(this.seconds / 60).toString().padStart(2,'0') + ':' +
         (this.seconds % 60).toString().padStart(2,'0') : (this.focusInput || '00') + ':00')
-        .fontColor(this.ink).fontSize(46).fontFamily(this.serif)
+        .fontColor(this.green).fontSize(50).fontWeight(FontWeight.Medium)
       if (this.focus.end) {
         Progress({ value: this.focus.minutes * 60 - this.seconds, total: this.focus.minutes * 60 }).color(this.green)
         Button('提前结束').fbtn().onClick(() => { this.finishFocus(false) })
@@ -2059,7 +2211,7 @@ struct Index {
           Button('休息 5 分钟').fbtn().onClick(() => { this.startFocus(true) })
         }
       }
-    }.padding(16).width('100%').backgroundColor('#fff4dc').borderRadius(15)
+    }.padding(16).width('100%').backgroundColor('#fff9eb').border({ width: 1, color: '#d6c39d' }).borderRadius(13)
     this.ShelfTitle('关联任务')
     Text('到时自动完成选中的当日任务。退到后台后，返回时结算。').fontSize(12).fontColor(this.muted).width('100%')
     ForEach(tasksForDay(this.book, this.today), (task: DailyTask) => {
@@ -2071,6 +2223,14 @@ struct Index {
   @Builder
   ReviewDays() {
     this.ShelfTitle('这一周')
+    Row({ space: 10 }) {
+      this.StatTile(this.book.diaries.filter((d: Diary) => d.date >= shiftDay(this.today,-6) && d.date <= this.today).length.toString(), '最近 7 天记下的回忆')
+      this.StatTile(this.doneToday() + '/' + tasksForDay(this.book,this.today).length, '今日任务')
+    }.width('100%')
+    Row({ space: 10 }) {
+      this.StatTile(this.book.diaries.reduce((total: number,d: Diary) => total + d.body.length,0).toString(), '累计记录字数')
+      this.StatTile(streak(this.book,this.today).toString(), '连续记录天数')
+    }.width('100%').margin({ top: 10 })
     this.Box('公开手账', this.weeklySummary())
     Row() {
       ForEach([6,5,4,3,2,1,0], (n: number) => {
@@ -2152,10 +2312,11 @@ struct Index {
 
   @Builder
   OptionsPage() {
+    Column({ space: 6 }) {
     this.ShelfTitle('阅读字号')
     Row({ space: 8 }) {
       ForEach([14,16,18,21], (size: number) => {
-        Button(size + ' 字').fbtn().backgroundColor(this.readingSize === size ? '#dbdfb8' : '#fff7e7')
+        Button(size + ' 字').fbtn().backgroundColor(this.readingSize === size ? '#dbdfb8' : '#fff9eb')
           .onClick(() => { this.readingSize = size; this.remember('size',size) })
       })
     }
@@ -2167,6 +2328,7 @@ struct Index {
         Button(label).fbtn().backgroundColor(this.papers[n]).onClick(() => { this.paperMode = n; this.remember('theme',n) })
       })
     }
+    }.width('100%').padding(15).backgroundColor('#fff9eb').border({ width: 1, color: '#d6c39d' }).borderRadius(13)
     this.ShelfTitle('本地提醒')
     ForEach([this.notices.toString()], (key: string) => {
       this.Box(this.notices ? '提醒已开启' : '提醒已关闭', '每日提醒记录，另安排今天的未完成任务与近期到期信件。系统限制下优先安排最近 8 个日期。')
@@ -2183,13 +2345,10 @@ struct Index {
   @Builder
   Shelf() {
     Column() {
-      ForEach([this.shelf.toString()], (key: string) => {
-        this.Head(['档案馆小屋','时光信箱','专注时钟','生活周报','档案整理','手账偏好'][this.shelf], true)
-      }, (key: string) => key)
       Flex({ wrap: FlexWrap.Wrap }) {
         ForEach(this.shelves, (title: string, n: number) => {
-          Button(title).fbtn().fontColor(this.shelf === n ? '#fff7df' : this.ink)
-            .backgroundColor(this.shelf === n ? this.green : '#fff7e7').margin({ right: 4, top: 4 })
+          Button(title).fbtn().fontColor(this.shelf === n ? this.green : this.ink)
+            .backgroundColor(this.shelf === n ? '#e5e8d2' : '#fff9eb').borderRadius(18).margin({ right: 4, top: 4 })
             .padding({ left: 9, right: 9 }).height(34).onClick(() => { this.openShelf(n) })
         })
       }
@@ -2205,12 +2364,12 @@ struct Index {
   @Builder
   Home() {
     Column() {
-      this.Mast()
+      this.HomeXP()
       this.Hero(this.homeHeroHeight())
       Row() {
         Column() {
           Row() {
-            Image($rawfile('replica/tasks-ink.png')).width(136).height(27).objectFit(ImageFit.Contain)
+            Image($rawfile('replica/tasks-ink.png')).width(145).height(30).objectFit(ImageFit.Contain)
               .accessibilityText('今日任务')
             Blank()
             Text(this.doneToday().toString() + '/' + tasksForDay(this.book, this.today).length.toString() + ' · 管理')
@@ -2221,13 +2380,13 @@ struct Index {
           if (tasksForDay(this.book, this.today).length === 0) {
             Row({ space: 8 }) {
               Text('今天还没有任务。').fontSize(13).fontColor(this.muted)
-              Button('添加任务').fontSize(12).fontColor('#4e3422').backgroundColor('#fff7e7')
+              Button('添加任务').fontSize(12).fontColor('#513824').backgroundColor('#fff9eb')
                 .border({ width: 1, color: '#d6b98b' }).borderRadius(8).height(35)
                 .onClick((): void => { this.view = 4; this.message = '' })
             }.width('100%').height(50)
           }
 
-          ForEach(tasksForDay(this.book, this.today).slice(0, 3), (task: DailyTask): void => {
+          ForEach(tasksForDay(this.book, this.today), (task: DailyTask): void => {
             Row({ space: 8 }) {
               Image($rawfile('replica/' + this.taskIcon(task.label) + '-soft.png')).width(36).height(30).blendMode(BlendMode.MULTIPLY)
                 .objectFit(ImageFit.Contain)
@@ -2237,7 +2396,7 @@ struct Index {
                 .textAlign(TextAlign.Center)
                 .backgroundColor(task.doneOn === this.today ? '#718452' : Color.Transparent)
                 .border({ width: 1.5, color: task.doneOn === this.today ? '#718452' : '#a38459' }).borderRadius(11)
-            }.width('100%').height(42).border({ width: { bottom: 1 }, color: '#d6ba90' })
+            }.width('100%').height(48).border({ width: { bottom: 1 }, color: '#d4bb95' })
               .onClick((): void => { this.flipTask(task.id) })
           }, (task: DailyTask): string => task.id + task.label + (task.doneOn === this.today ? '-done' : '-open'))
 
@@ -2247,7 +2406,7 @@ struct Index {
               Image($rawfile('replica/save-ink.png')).width(92).height(28).objectFit(ImageFit.Contain)
             }.width('100%').height('100%').justifyContent(FlexAlign.Center)
               .border({ width: 1, color: '#bec6a2' }).borderRadius(9)
-          }.width('100%').height(44).margin({ top: 8 }).padding(1).backgroundColor('#758352')
+          }.width('100%').height(52).margin({ top: 8 }).padding(1).backgroundColor(this.green)
             .border({ width: 1, color: '#5d7044' }).borderRadius(10)
             .accessibilityText('记录此刻').enabled(this.ready && !this.working)
             .onClick((): void => { this.edit() })
@@ -2271,14 +2430,15 @@ struct Index {
   @Builder
   Intro() {
     Column() {
-      this.Head('第一次见面', true)
-      this.Hero(this.secondaryHeroHeight())
+
+      Image($rawfile('archives-morning.webp')).width('100%').aspectRatio(1.5).objectFit(ImageFit.Cover).borderRadius(13)
+      Text('欢迎来到小屋').fontSize(27).fontFamily(this.serif).fontColor(this.ink).width('100%').textAlign(TextAlign.Center).margin({ top: 16 })
       Text('这里收集每一个普通却值得记住的今天。').fontSize(14).fontColor(this.ink).width('100%').margin({ top: 8 })
       Column() {
         Text('「我是档案管理员。才、才不是专门等你的。」').fontSize(14).lineHeight(22).fontColor(this.ink).width('100%')
       }.width('100%').padding(13).margin({ top: 10 }).backgroundColor('#fff1d4')
         .border({ width: { left: 4, top: 1, right: 1, bottom: 1 }, color: '#bc9049' }).borderRadius(4)
-      Button('认识管理员').fontSize(14).fontColor('#fff8e9').backgroundColor(this.green).borderRadius(9).margin({ top: 12 })
+      Button('认识管理员').fontSize(14).fontColor('#fff8e9').backgroundColor(this.green).borderRadius(10).width('100%').height(44).margin({ top: 12 })
         .onClick((): void => {
           this.profileFromMe = false
           this.nicknameText = this.book.nickname
@@ -2291,14 +2451,17 @@ struct Index {
   @Builder
   ProfileInit() {
     Column() {
-      this.Head(this.profileFromMe ? '编辑资料' : '写在扉页', true)
+
+      if (this.profileFromMe) {
+        Row({ space: 12 }) { this.ChosenPortrait(76); Text('我的资料').fontSize(22).fontFamily(this.serif).fontColor(this.ink) }.width('100%').margin({ bottom: 18 })
+      }
       Text('我的昵称').fontSize(13).fontWeight(FontWeight.Bold).fontColor(this.ink).width('100%')
       TextInput({ placeholder: '例如：见习记录员', text: this.nicknameText }).maxLength(18).fInput().margin({ top: 5 })
         .onChange((value: string): void => { this.nicknameText = value })
       Text('管理员名字').fontSize(13).fontWeight(FontWeight.Bold).fontColor(this.ink).width('100%').margin({ top: 11 })
       TextInput({ text: this.keeperText }).maxLength(18).fInput().margin({ top: 5 })
         .onChange((value: string): void => { this.keeperText = value })
-      Button('保存并继续').fontSize(14).fontColor('#fff8e9').backgroundColor(this.green).borderRadius(9).width('100%').height(40)
+      Button('保存并继续').fontSize(14).fontColor('#fff8e9').backgroundColor(this.green).borderRadius(10).width('100%').height(44)
         .margin({ top: 12 }).enabled(!this.working)
         .onClick((): void => { this.commitProfile() })
     }.width('100%')
@@ -2307,7 +2470,7 @@ struct Index {
   @Builder
   Dialogue() {
     Column() {
-      this.Head('聊几句', true)
+
       Button('与星璃自由聊天 · AI').fbtn().margin({bottom:8}).onClick(() => {this.openAIChat()})
       this.Hero(this.secondaryHeroHeight())
       Row({ space: 10 }) {
@@ -2338,10 +2501,17 @@ struct Index {
   @Builder
   Tasks() {
     Column() {
-      this.Head('每日任务', true)
-      Button('开始专注').fbtn().margin({ bottom: 8 }).onClick(() => { this.openShelf(2) })
-      Text('完成 ' + this.doneToday().toString() + '/' + tasksForDay(this.book, this.today).length.toString() + ' · 不完成不会扣经验')
-        .fontSize(13).fontColor(this.muted).width('100%')
+
+      Column({ space: 10 }) {
+        Row() {
+          Text('今天的任务').fontSize(17).fontWeight(FontWeight.Bold).fontColor(this.ink).layoutWeight(1)
+          Text(this.doneToday() + '/' + tasksForDay(this.book, this.today).length + ' 已完成').fontSize(12).fontColor(this.green)
+        }.width('100%')
+        Progress({ value: this.doneToday(), total: Math.max(1,tasksForDay(this.book, this.today).length) })
+          .color('#768b59').backgroundColor('#e5d7bb').width('100%').height(7)
+        Text('不完成不会扣经验').fontSize(12).fontColor(this.muted).width('100%')
+        Button('开始专注').fbtn().width('100%').onClick(() => { this.openShelf(2) })
+      }.width('100%').padding(15).backgroundColor('#fff9eb').border({ width: 1, color: '#d6c39d' }).borderRadius(13)
       Flex({ wrap: FlexWrap.Wrap }) {
         Button('添加任务').fontSize(13).fontColor('#fff8e9').backgroundColor(this.green).borderRadius(9).height(34)
           .margin({ right: 6, top: 6 })
@@ -2357,7 +2527,11 @@ struct Index {
       }
       ForEach(tasksForDay(this.book, this.today), (task: DailyTask): void => {
         Column({ space: 5 }) {
-          Text(task.label).fontSize(16).fontWeight(FontWeight.Bold).fontColor(this.ink).width('100%')
+          Row({ space: 9 }) {
+            Image($rawfile('replica/' + this.taskIcon(task.label) + '-soft.png')).width(30).height(30).objectFit(ImageFit.Contain)
+            Text(task.label).fontSize(16).fontWeight(FontWeight.Bold).fontColor(this.ink).layoutWeight(1)
+            Text(task.doneOn === this.today ? '✓' : '○').fontColor(this.green).fontSize(20)
+          }.width('100%')
           Row({ space: 6 }) {
             Button(task.doneOn === this.today ? '撤销完成' : '完成').fbtn().fontSize(12).height(30)
               .onClick((): void => { this.flipTask(task.id) })
@@ -2382,8 +2556,8 @@ struct Index {
           if (this.taskDeleteId === task.id) {
             Text('再点一次「删除」确认移除').fontSize(11).fontColor('#852e28').width('100%')
           }
-        }.width('100%').padding(12).margin({ top: 10 }).backgroundColor('#f8ecd5')
-          .border({ width: 1, color: '#bc9a6c' }).borderRadius(11)
+        }.width('100%').padding(12).margin({ top: 10 }).backgroundColor('#fff9eb')
+          .border({ width: 1, color: '#d6c39d' }).borderRadius(11)
       }, (task: DailyTask): string => task.id + (task.doneOn === this.today ? '1' : '0') + this.taskDeleteId)
     }.width('100%')
   }
@@ -2391,7 +2565,7 @@ struct Index {
   @Builder
   TaskEdit() {
     Column() {
-      this.Head(this.taskId.length > 0 ? '编辑任务' : '新建任务', true)
+
       Text('任务名称（最多 ' + MAX_TASK_LABEL_LENGTH + ' 字）').fontSize(13).fontWeight(FontWeight.Bold)
         .fontColor(this.ink).width('100%')
       TextInput({ text: this.taskLabel }).maxLength(MAX_TASK_LABEL_LENGTH).fInput().margin({ top: 5 })
@@ -2401,35 +2575,48 @@ struct Index {
           .onChange((checked: boolean): void => { this.taskRepeat = checked })
         Text('每日重复').fontSize(13).fontColor(this.ink)
       }.width('100%').margin({ top: 12 }).alignItems(VerticalAlign.Center)
-      Button('保存任务').fontSize(14).fontColor('#fff8e9').backgroundColor(this.green).borderRadius(9).width('100%')
-        .height(40).margin({ top: 14 }).enabled(!this.working)
+      Button('保存任务').fontSize(14).fontColor('#fff8e9').backgroundColor(this.green).borderRadius(10).width('100%')
+        .height(44).margin({ top: 14 }).enabled(!this.working)
         .onClick((): void => { this.commitTask() })
     }.width('100%')
   }
 
   @Builder
   RecordCard(entry: Diary) {
-      Column({ space: 4 }) {
-        Row({ space: 6 }) {
-          Text((entry.favorite ? '✦ ' : '') + entry.title).fontSize(16).fontFamily(this.serif).fontWeight(FontWeight.Bold).fontColor(this.ink)
-            .layoutWeight(1).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
-          Button('查看').height(38).fontSize(14).padding({ left: 10, right: 10 }).backgroundColor('#fdf1d9')
-            .fontColor(this.ink).border({ width: 1, color: '#c9a46a' }).borderRadius(8)
-            .onClick((): void => { this.open(entry) })
-        }.width('100%').alignItems(VerticalAlign.Center)
-        Text(entry.date + ' · ' + entry.mood + ' · ' + entry.weather).fontSize(13).lineHeight(20).fontColor(this.muted).width('100%')
-        if (entry.body.length > 0) {
-          Text(entry.body.slice(0, 55)).fontSize(16).lineHeight(24).fontColor('#4e3422').width('100%')
-            .maxLines(3).textOverflow({ overflow: TextOverflow.Ellipsis })
+    Column({ space: 6 }) {
+      Row({ space: 6 }) {
+        Text((entry.favorite ? '✦ ' : '') + entry.title).fontSize(19).fontFamily(this.serif).fontColor(this.ink)
+          .layoutWeight(1).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
+        Text('›').fontSize(20).fontColor(this.muted)
+      }.width('100%')
+      Text(entry.date + ' · ' + entry.mood + ' · ' + entry.weather).fontSize(12).fontColor(this.muted).width('100%')
+      Row({ space: 10 }) {
+        Column({ space: 5 }) {
+          if (entry.body.length > 0) {
+            Text(entry.body).fontSize(14).lineHeight(22).fontColor(this.ink).width('100%')
+              .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
+          }
+          if (entry.photoId.length > 0) {
+            Text('图片 ' + photos(entry.photoId).length + ' 张').fontSize(12).fontColor(this.green).width('100%')
+          }
+        }.layoutWeight(1)
+        if (entry.photoId.length > 0 && this.vaultReady) {
+          PublicRecordThumb({ photoId: photos(entry.photoId)[0] })
         }
-    }.width('100%').padding({ left: 13, right: 13, top: 12, bottom: 12 })
-      .constraintSize({ minHeight: 109 }).margin({ top: 14 }).clip(true)
-      .backgroundColor('#ffefd4').backgroundImage($rawfile('replica/ruled.png'), ImageRepeat.Y)
-      .backgroundImageSize({ width: '100%', height: 25 }).backgroundImagePosition(Alignment.TopStart)
-      .border({ width: { left: 4, top: 1, right: 1, bottom: 1 }, color: '#d5b184' })
-      .borderColor({ left: '#ba8f55', top: '#d5b184', right: '#d5b184', bottom: '#d5b184' })
-      .borderRadius({ topLeft: 5, topRight: 13, bottomLeft: 5, bottomRight: 11 })
-      .shadow({ radius: 2, color: '#22AD7F4C', offsetX: 1, offsetY: 2 })
+      }.width('100%')
+    }.width('100%').padding(14).margin({ top: 8 }).backgroundColor('#fff9eb')
+      .border({ width: 1, color: '#d6c39d' }).borderRadius(12)
+      .accessibilityText('查看档案 ' + entry.title).onClick(() => { this.open(entry) })
+  }
+
+  @Builder
+  GroupedRecords(entries: Diary[]) {
+    ForEach(entries, (entry: Diary, index: number) => {
+      if (index === 0 || entries[index-1].date !== entry.date) {
+        Text(entry.date).fontSize(12).fontColor(this.muted).width('100%').margin({ top: 13, bottom: 2 })
+      }
+      this.RecordCard(entry)
+    }, (entry: Diary) => entry.id + entry.date + entry.title + entry.favorite + entry.photoId)
   }
 
   @Builder
@@ -2437,8 +2624,8 @@ struct Index {
     Column({ space: 4 }) {
       Row({ space: 6 }) {
         Text('🔒 私密存档').fontSize(16).fontWeight(FontWeight.Bold).fontColor('#3f3327').layoutWeight(1)
-        Button('解锁').height(38).fontSize(14).padding({ left: 12, right: 12 }).backgroundColor('#fff7e7')
-          .fontColor(this.ink).border({ width: 1, color: '#bc9a6c' }).borderRadius(8).enabled(this.vaultReady && !this.working)
+        Button('解锁').height(38).fontSize(14).padding({ left: 12, right: 12 }).backgroundColor('#fff9eb')
+          .fontColor(this.ink).border({ width: 1, color: '#d6c39d' }).borderRadius(8).enabled(this.vaultReady && !this.working)
           .onClick((): void => { this.reveal(entry.id) })
       }.width('100%')
       Text('内容已隐藏').fontSize(12).fontColor('#6d5a48').width('100%')
@@ -2452,7 +2639,11 @@ struct Index {
   @Builder
   Records() {
     Column() {
-      this.Head('时光手账', false)
+
+      Row() {
+        Text('我的回忆').fontSize(23).fontFamily(this.serif).fontColor(this.ink).layoutWeight(1)
+        Button('＋ 新建').fbtn().backgroundColor(this.green).fontColor('#fff9eb').enabled(this.ready && !this.working).onClick(() => { this.edit() })
+      }.width('100%').margin({ bottom: 12 })
       Row({ space: 6 }) {
         Button(this.hasDraft ? '继续草稿' : '草稿与回收站').fbtn().onClick(() => { this.openShelf(4) })
         Button('往日回忆').fbtn().onClick(() => { this.openShelf(3) })
@@ -2468,14 +2659,11 @@ struct Index {
           this.view = 13
         })
         Button('重要回忆').fbtn().onClick((): void => { this.message = ''; this.view = 12 })
-        Blank()
-        Button('＋ 新建').fontSize(13).fontColor('#fff8e9').backgroundColor(this.green).borderRadius(9).height(34)
-          .padding({ left: 10, right: 10 }).enabled(this.ready && !this.working)
-          .onClick((): void => { this.edit() })
+
       }.width('100%')
       ForEach(this.book.privateEntries, (entry: PrivateEntry): void => { this.LockedCard(entry) },
         (entry: PrivateEntry): string => entry.id)
-      ForEach(this.publicEntries(), (entry: Diary): void => { this.RecordCard(entry) }, (entry: Diary): string => entry.id)
+      this.GroupedRecords(this.publicEntries())
       if (this.publicEntries().length + this.book.privateEntries.length === 0) {
         this.Box('没有找到档案', '试试新建记录，或换一个筛选条件。')
       }
@@ -2485,8 +2673,8 @@ struct Index {
   @Builder
   Favorites() {
     Column() {
-      this.Head('重要回忆', true)
-      ForEach(this.favoriteEntries(), (entry: Diary): void => { this.RecordCard(entry) }, (entry: Diary): string => entry.id)
+
+      this.GroupedRecords(this.favoriteEntries())
       if (this.favoriteEntries().length === 0) {
         this.Box('没有找到档案', '试试新建记录，或换一个筛选条件。')
       }
@@ -2496,7 +2684,7 @@ struct Index {
   @Builder
   Search() {
     Column() {
-      this.Head('搜索与筛选', true)
+
       Text('关键词').fontSize(13).fontWeight(FontWeight.Bold).fontColor(this.ink).width('100%')
       TextInput({ placeholder: '标题、正文、标签', text: this.query }).fInput().margin({ top: 5 })
         .onChange((value: string): void => { this.query = value })
@@ -2514,7 +2702,7 @@ struct Index {
         }.layoutWeight(1).alignItems(HorizontalAlign.Start)
       }.width('100%').margin({ top: 11 })
       Button('应用筛选').fbtn().margin({ top: 11 }).onClick((): void => { this.message = '' })
-      ForEach(this.searchEntries(), (entry: Diary): void => { this.RecordCard(entry) }, (entry: Diary): string => entry.id)
+      this.GroupedRecords(this.searchEntries())
       if (this.searchEntries().length === 0) {
         this.Box('没有找到档案', '试试新建记录，或换一个筛选条件。')
       }
@@ -2524,7 +2712,7 @@ struct Index {
   @Builder
   Calendar() {
     Column() {
-      this.Head('存档日历', true)
+
       Text('颜色标记公开记录的心情，点击日期查看当天记录。').fontSize(12).fontColor(this.muted)
       Row({ space: 8 }) {
         Button('‹').fbtn().onClick((): void => { this.calendarMonth = nextMonth(this.calendarMonth, -1) })
@@ -2541,9 +2729,14 @@ struct Index {
         ForEach(calendarCells(this.calendarMonth), (cell: string, index: number): void => {
           GridItem() {
             if (cell.length > 0) {
-              Button(cell.slice(8) + (this.dayMood(cell) ? '\n' + this.dayMood(cell).slice(0, 2) : '')).fontSize(11).height(34).padding(0).width('100%')
-                .backgroundColor(this.moodColor(cell))
-                .fontColor(this.ink).border({ width: 1, color: '#e2ceb0' }).borderRadius(9)
+              Column({ space: 4 }) {
+                Text(Number(cell.slice(8)).toString()).fontSize(14).fontColor(this.ink).maxLines(1)
+                if (this.dayMood(cell)) {
+                  Row().width(7).height(7).backgroundColor(this.moodColor(cell)).borderRadius(4)
+                }
+              }.height(43).width('100%').justifyContent(FlexAlign.Center).backgroundColor('#fff9eb')
+                .border({ width: cell === this.today ? 2 : 1, color: cell === this.today ? this.green : '#d6c39d' }).borderRadius(8)
+                .accessibilityText(cell + ' ' + this.dayMood(cell))
                 .onClick((): void => {
                   this.query = ''
                   this.filterMood = ''
@@ -2554,7 +2747,15 @@ struct Index {
             }
           }
         }, (cell: string, index: number): string => index.toString() + cell)
-      }.columnsTemplate('1fr 1fr 1fr 1fr 1fr 1fr 1fr').columnsGap(3).rowsGap(3).width('100%').height(285).margin({ top: 8 })
+      }.columnsTemplate('1fr 1fr 1fr 1fr 1fr 1fr 1fr').columnsGap(3).rowsGap(4).width('100%').height(325).margin({ top: 8 })
+      Flex({ wrap: FlexWrap.Wrap }) {
+        ForEach(MOODS, (mood: string, idx: number) => {
+          Row({ space: 4 }) {
+            Row().width(7).height(7).borderRadius(4).backgroundColor(['#f8d686','#c5dabf','#f6b894','#c3d4e6','#e9a093','#d1c7dc','#dfbfa3','#d8d5cd'][idx])
+            Text(mood).fontSize(11).fontColor(this.muted)
+          }.margin({ right: 10, bottom: 5 })
+        })
+      }.width('100%').margin({ top: 8 })
       Text('点击日期筛选。加锁档案不在日历上标记。').fontSize(12).fontColor(this.muted).width('100%').margin({ top: 6 })
     }.width('100%')
   }
@@ -2571,7 +2772,7 @@ struct Index {
   @Builder
   DraftPage() {
     Column() {
-      this.Head(this.editingId.length > 0 ? '编辑档案' : '新建档案', true)
+
       if (this.discard) {
         this.DiscardPrompt()
       } else if (this.editPrivate && !this.vaultOpen) {
@@ -2589,17 +2790,24 @@ struct Index {
             })
         }
       } else {
+        Flex({ wrap: FlexWrap.Wrap }) {
+          ForEach(['学习', '复盘', '感恩', '灵感'], (label: string, index: number) => {
+            Button(label).fbtn().borderRadius(18).margin({ right: 5, bottom: 9 }).onClick(() => { this.template(index) })
+          })
+        }.width('100%')
         Text('标题').fontSize(13).fontWeight(FontWeight.Bold).fontColor(this.ink).width('100%')
         TextInput({ placeholder: '给这一天留个名字', text: this.titleText }).maxLength(48).fInput().margin({ top: 5 })
           .onChange((value: string): void => { if (this.titleText !== value) { this.titleText = value; this.changed() } })
-        Flex({ wrap: FlexWrap.Wrap }) {
-          ForEach(['学习', '复盘', '感恩', '灵感'], (label: string, index: number) => {
-            Button(label).fbtn().margin({ right: 5, top: 8 }).onClick(() => { this.template(index) })
-          })
-        }
         Text('今天发生了什么？').fontSize(13).fontWeight(FontWeight.Bold).fontColor(this.ink).width('100%').margin({ top: 11 })
-        TextArea({ placeholder: '写下想留下的片段', text: this.bodyText }).height(96).maxLength(1200).fArea().margin({ top: 5 })
+        TextArea({ placeholder: '写下想留下的片段', text: this.bodyText }).height(140).maxLength(1200).fArea().margin({ top: 5 })
           .onChange((value: string): void => { if (this.bodyText !== value) { this.bodyText = value; this.changed() } })
+        Row() {
+          Text('日记正文').fontSize(12).fontColor(this.muted).layoutWeight(1)
+          Button('暂存草稿').fbtn().enabled(this.dirty && this.vaultReady && !this.working).onClick(() => {
+            this.cacheDraft(++this.draftSerial)
+            this.flash('正在将草稿加密保存到本机。')
+          })
+        }.width('100%').margin({ top: 5 })
         Row({ space: 10 }) {
           Column({ space: 5 }) {
             Text('心情').fontSize(13).fontWeight(FontWeight.Bold).fontColor(this.ink)
@@ -2658,10 +2866,6 @@ struct Index {
         if (this.message.length > 0) {
           Text(this.message).fontSize(13).fontColor('#7a352f').width('100%').margin({ top: 8 })
         }
-        Button(this.working ? '正在保存…' : '保存存档').fontSize(14).fontColor('#fff8e9').backgroundColor(this.green)
-          .borderRadius(9).width('100%').height(40).margin({ top: 10 })
-          .enabled(this.ready && !this.working && (!this.editPrivate || this.vaultOpen))
-          .onClick((): void => { this.saveDraft() })
       }
     }.width('100%')
   }
@@ -2669,7 +2873,7 @@ struct Index {
   @Builder
   Detail() {
     Column() {
-      this.Head('档案详情', true)
+
       if (this.privacyAction) {
         if (this.confirmPublic) {
           Text('确认转为公开？正文和图片将无需 PIN 即可查看，档案将出现在搜索、日历与统计中。')
@@ -2684,7 +2888,7 @@ struct Index {
         Button('取消').fbtn().enabled(!this.working).margin({ top: 10 }).onClick((): void => { this.back() })
       } else if (this.selected !== undefined) {
         Column({ space: 5 }) {
-          Text(this.selTitle()).fontSize(16).fontWeight(FontWeight.Bold).fontColor(this.ink).width('100%')
+          Text(this.selTitle()).fontSize(28).fontFamily(this.serif).fontWeight(FontWeight.Bold).fontColor(this.ink).width('100%')
           Text(this.selected.date + ' ' + this.selected.time + ' · ' + this.selected.mood + ' · ' + this.selected.weather)
             .fontSize(12).fontColor(this.muted).width('100%')
           Text(this.selected.body).fontSize(this.readingSize).lineHeight(this.readingSize + 9).fontColor(this.ink).width('100%')
@@ -2711,8 +2915,8 @@ struct Index {
               }, (tag: string): string => tag)
             }.width('100%')
           }
-        }.width('100%').padding(13).margin({ top: 10 }).backgroundColor('#f8ecd5')
-          .border({ width: 1, color: '#bc9a6c' }).borderRadius(11).alignItems(HorizontalAlign.Start)
+        }.width('100%').padding(13).margin({ top: 10 }).backgroundColor('#fff9eb')
+          .border({ width: 1, color: '#d6c39d' }).borderRadius(11).alignItems(HorizontalAlign.Start)
         Row({ space: 8 }) {
           Button('编辑').fbtn().enabled(!this.working).onClick((): void => { this.editSelected() })
           Button(this.selFavorite() ? '取消收藏' : '标为重要').fbtn().enabled(!this.working)
@@ -2776,143 +2980,181 @@ struct Index {
     }.width('100%')
   }
 
+  private badgeIcon(index: number): string {
+    return ['save','records','books','leaf','badges','me','home','walk'][index]
+  }
+
+  private badgeGoal(index: number): number {
+    return [1,3,10,5,30,1,50,100][index]
+  }
+
+  private badgeProgress(index: number): number {
+    if (index === 1) { return Math.min(3, streak(this.book, this.today)) }
+    if (index === 3) { return this.moodCount('开心') }
+    if (index === 4) { return publicDays(this.book) }
+    if (index === 5) { return this.badgeList()[5].met ? 1 : 0 }
+    if (index === 6) { return this.pokeCount }
+    return this.book.created
+  }
+
   @Builder
   BadgeCard(b: BadgeInfo, index: number) {
-    Column({ space: 5 }) {
-      Text(b.met ? '✦' : '◇').fontSize(22).fontColor(b.met ? '#663f25' : '#8a7a62').width(45).height(45)
-        .textAlign(TextAlign.Center).backgroundColor(b.met ? '#e2bd73' : '#d8c4a0')
-        .border({ width: 2, color: b.met ? '#ad7637' : '#8e795d', style: b.met ? BorderStyle.Solid : BorderStyle.Dashed })
-        .borderRadius(23)
-      Text(b.label).fontSize(14).lineHeight(19).fontWeight(FontWeight.Bold).fontColor(b.met ? this.ink : '#6d5a48')
-      Button('查看条件').fontSize(11).height(26).padding({ left: 7, right: 7 })
-        .backgroundColor(b.met ? '#fff3d6' : '#f3e5cb').fontColor('#4e3422')
-        .border({ width: 1, color: '#e2ceb0' }).borderRadius(8)
-        .onClick((): void => { this.badgeOpen = index })
-    }.width('48.5%').height(127).justifyContent(FlexAlign.Center).padding(9).margin({ bottom: 10 })
-      .backgroundColor(b.met ? '#f8e3b8' : '#ebdfc8')
-      .border({ width: 1, color: b.met ? '#b89156' : '#c3af91' })
-      .borderRadius({ topLeft: 14, topRight: 14, bottomLeft: 9, bottomRight: 9 })
-      .shadow({ radius: b.met ? 2 : 0, color: '#229E754E', offsetX: 0, offsetY: 3 })
+    Column({ space: 6 }) {
+      Image($rawfile('icons/' + this.badgeIcon(index) + '.png')).width(46).height(46).objectFit(ImageFit.Contain)
+        .borderRadius(12).saturate(b.met ? 1 : 0.1).opacity(b.met ? 1 : 0.68)
+      Text(b.label).fontSize(14).fontWeight(FontWeight.Bold).fontColor(b.met ? this.ink : this.muted)
+      Text(b.met ? '已获得' : Math.min(this.badgeGoal(index),this.badgeProgress(index)) + '/' + this.badgeGoal(index) + ' · 未解锁')
+        .fontSize(12).fontColor(this.muted)
+    }.width('48.5%').height(132).justifyContent(FlexAlign.Center).padding(10).margin({ bottom: 10 })
+      .backgroundColor(b.met ? '#fff9eb' : '#f2e8d5').border({ width: 1, color: '#d6c39d' }).borderRadius(13)
+      .accessibilityText(b.label + ' 查看条件').onClick(() => { this.badgeOpen = index })
   }
 
   @Builder
   Collection() {
     Column() {
       if (this.badgeOpen >= 0) {
-        this.Head('成就详情', true)
-        Column({ space: 5 }) {
-          Text(this.badge().label).fontSize(16).fontWeight(FontWeight.Bold).fontColor(this.ink).width('100%')
-          Text(this.badge().rule).fontSize(14).lineHeight(21).fontColor('#4e3422').width('100%')
-          Text(this.badge().met ? '已解锁' : '待解锁').fontSize(12).fontColor(this.muted).width('100%')
-        }.width('100%').padding(13).margin({ top: 10 }).backgroundColor('#f8ecd5')
-          .border({ width: 1, color: '#bc9a6c' }).borderRadius(11)
+        Column({ space: 10 }) {
+          Image($rawfile('icons/' + this.badgeIcon(this.badgeOpen) + '.png')).width(68).height(68).objectFit(ImageFit.Contain)
+          Text(this.badge().label).fontSize(27).fontFamily(this.serif).fontColor(this.ink)
+          Text(this.badge().met ? '已获得' : '尚未解锁').fontSize(13).fontColor(this.green)
+        }.width('100%').padding(24)
+        Column({ space: 9 }) {
+          Text('获得条件').fontSize(19).fontFamily(this.serif).fontColor(this.ink).width('100%')
+          Text(this.badge().rule).fontSize(14).fontColor(this.ink).width('100%')
+          Progress({ value: this.badge().met ? this.badgeGoal(this.badgeOpen) : Math.min(this.badgeGoal(this.badgeOpen),this.badgeProgress(this.badgeOpen)),
+            total: this.badgeGoal(this.badgeOpen) }).color('#768b59').backgroundColor('#e5d7bb').width('100%')
+          Text('经验奖励 +' + (this.badgeOpen >= 6 ? 50 : 30)).fontSize(13).fontColor(this.green).width('100%')
+        }.width('100%').padding(15).backgroundColor('#fff9eb').border({ width: 1, color: '#d6c39d' }).borderRadius(13)
       } else {
-        this.Head('成就收藏册', false)
-        Row() {
-          Text('留给自己的小勋章').fontSize(17).fontFamily(this.serif).fontWeight(FontWeight.Bold).fontColor('#684832').layoutWeight(1)
-          Text('已收集 ' + this.badgeCount().toString() + ' / ' + this.badgeList().length.toString())
-            .fontSize(11).fontColor('#6e5839')
-        }.width('100%').padding({ left: 11, right: 11, top: 8, bottom: 8 }).height(43).backgroundColor('#f3dfb4')
-          .border({ width: 1, color: '#c9aa78' }).borderRadius(11)
+        Column({ space: 10 }) {
+          Row() {
+            Text('留给自己的小勋章').fontSize(17).fontFamily(this.serif).fontColor(this.ink).layoutWeight(1)
+            Text(this.badgeCount() + ' / ' + this.badgeList().length).fontSize(12).fontColor(this.green)
+          }.width('100%')
+          Progress({ value: this.badgeCount(), total: this.badgeList().length }).color('#768b59').backgroundColor('#e5d7bb').width('100%')
+        }.width('100%').padding(15).backgroundColor('#fff9eb').border({ width: 1, color: '#d6c39d' }).borderRadius(13)
         Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
-          ForEach(this.badgeList(), (b: BadgeInfo, index: number): void => {
-            this.BadgeCard(b, index)
-          }, (b: BadgeInfo): string => b.label + (b.met ? '1' : '0'))
-        }.width('100%').margin({ top: 10 })
+          ForEach(this.badgeList(), (b: BadgeInfo, index: number) => { this.BadgeCard(b, index) }, (b: BadgeInfo) => b.label + b.met)
+        }.width('100%').margin({ top: 16 })
       }
     }.width('100%')
   }
 
   @Builder
+  FeatureRow(label: string, detail: string, icon: string, action: () => void) {
+    Row({ space: 10 }) {
+      Image($rawfile('icons/' + icon + '.png')).width(26).height(26).objectFit(ImageFit.Contain)
+      Column({ space: 3 }) {
+        Text(label).fontSize(14).fontWeight(FontWeight.Medium).fontColor(this.ink).width('100%')
+        if (detail.length > 0) { Text(detail).fontSize(12).fontColor(this.muted).width('100%') }
+      }.layoutWeight(1)
+      Text('›').fontSize(22).fontColor(this.muted)
+    }.width('100%').constraintSize({ minHeight: 48 }).padding({ top: 10, bottom: 10 })
+      .border({ width: { bottom: 1 }, color: '#d6c39d' }).onClick(action)
+  }
+
+  @Builder
   Profile() {
-    Column() {
-      this.Head('我的档案', false)
-      Row({ space: 5 }) {
-        Button('星璃衣橱').fbtn().onClick(() => { this.openShelf(0) })
-        Button('生活周报').fbtn().onClick(() => { this.openShelf(3) })
-        Button('手账偏好').fbtn().onClick(() => { this.openShelf(5) })
-      }.margin({ bottom: 12 })
-      Row({ space: 10 }) {
-        this.ChosenPortrait(59)
-        Column({ space: 3 }) {
-          Text('档案馆 · 访客证').fontSize(17).fontFamily(this.serif).fontWeight(FontWeight.Bold).fontColor('#684832')
-          Text('每一页，都是认真生活的证据').fontSize(11).fontColor(this.muted)
-        }.alignItems(HorizontalAlign.Start)
-      }.width('100%').padding({ left: 11, right: 11, top: 8, bottom: 8 }).backgroundColor('#f3dfb4')
-        .border({ width: 1, color: '#c9aa78' })
-        .borderRadius({ topLeft: 11, topRight: 5, bottomLeft: 11, bottomRight: 5 })
-
-      Column({ space: 5 }) {
-        Text(this.book.nickname.length > 0 ? this.book.nickname : '未命名记录员').fontSize(22)
-          .fontWeight(FontWeight.Bold).fontColor(this.ink).width('100%')
-        Row() {
-          Text('Lv.' + this.level().toString() + '  ' + this.levelTitle()).fontSize(14)
-            .fontWeight(FontWeight.Bold).fontColor(this.ink).layoutWeight(1)
-          Text((this.xp() % 100).toString() + '/100 XP').fontSize(12).fontColor(this.muted)
+    Column({ space: 12 }) {
+      Column({ space: 9 }) {
+        Row({ space: 12 }) {
+          this.ChosenPortrait(76)
+          Column({ space: 5 }) {
+            Text(this.book.nickname || '未命名记录员').fontSize(23).fontFamily(this.serif).fontColor(this.ink).width('100%')
+            Text('Lv.' + this.level() + ' · ' + this.levelTitle()).fontSize(13).fontColor(this.green).width('100%')
+          }.layoutWeight(1)
         }.width('100%')
-        Progress({ value: this.xp() % 100, total: 100 }).color('#71875a').width('100%').height(10)
-      }.width('100%').constraintSize({ minHeight: 114 }).padding(15).margin({ top: 10 }).backgroundColor('#efddaf')
-        .border({ width: { left: 5, top: 1, right: 1, bottom: 1 }, color: '#ad9259' })
-        .borderColor({ left: '#85935f', top: '#ad9259', right: '#ad9259', bottom: '#ad9259' })
-        .borderRadius(11).alignItems(HorizontalAlign.Start).justifyContent(FlexAlign.Center)
-
-      Column({ space: 4 }) {
-        Text('记录足迹').fontSize(16).fontWeight(FontWeight.Bold).fontColor(this.ink).width('100%')
-        Text(this.book.diaries.length.toString() + ' 篇公开记录').fontSize(14).fontColor('#4e3422').width('100%')
-        Text('管理员：' + this.book.keeper).fontSize(14).fontColor('#4e3422').width('100%')
-      }.width('100%').padding(13).margin({ top: 10 }).backgroundColor('#f8ecd5')
-        .border({ width: 1, color: '#bc9a6c' }).borderRadius(11).alignItems(HorizontalAlign.Start)
-
-      Row({ space: 8 }) {
-        Button('编辑资料').fbtn().layoutWeight(1).height(43).backgroundColor('#f7e4bf').borderColor('#c1a370')
-          .onClick((): void => {
-            this.nicknameText = this.book.nickname
-            this.keeperText = this.book.keeper
-            this.profileFromMe = true
-            this.message = ''
-            this.view = 5
-          })
-        Button('心情统计').fbtn().layoutWeight(1).height(43).backgroundColor('#f7e4bf').borderColor('#c1a370').onClick((): void => { this.message = ''; this.view = 10 })
-      }.width('100%').margin({ top: 10 })
-      Row({ space: 8 }) {
-        Button('隐私').fbtn().layoutWeight(1).height(43).backgroundColor('#f7e4bf').borderColor('#c1a370').onClick((): void => { this.message = ''; this.view = 11 })
-        Button('设置').fbtn().layoutWeight(1).height(43).backgroundColor('#f7e4bf').borderColor('#c1a370').onClick((): void => { this.message = ''; this.view = 9 })
-      }.width('100%').margin({ top: 8 })
+        Text('下一等级 ' + this.xp() % 100 + ' / 100 XP').fontSize(12).fontColor(this.muted).width('100%')
+        Progress({ value: this.xp() % 100, total: 100 }).color('#768b59').backgroundColor('#e5d7bb').width('100%')
+      }.width('100%').padding(15).backgroundColor('#fff9eb').border({ width: 1, color: '#d6c39d' }).borderRadius(13)
+      Row({ space: 10 }) {
+        this.StatTile(this.book.diaries.length.toString(), '公开档案')
+        this.StatTile(this.favoriteEntries().length.toString(), '重要回忆')
+      }.width('100%')
+      Column() {
+        Text('星璃与生活').fontSize(22).fontFamily(this.serif).fontColor(this.ink).width('100%')
+        this.FeatureRow('星璃衣橱', '互动、换装与时节', 'me', () => { this.wardrobeFromProfile = true; this.view = 19 })
+        this.FeatureRow('星璃陪伴', '来小屋坐一会儿', 'home', () => { this.openShelf(0) })
+        this.FeatureRow('生活周报', '最近七天的回忆', 'books', () => { this.openShelf(3) })
+        this.FeatureRow('时光信箱', '写给未来', 'records', () => { this.openShelf(1) })
+      }.width('100%').padding(15).backgroundColor('#fff9eb').border({ width: 1, color: '#d6c39d' }).borderRadius(13)
+      Column() {
+        Text('档案馆设置').fontSize(22).fontFamily(this.serif).fontColor(this.ink).width('100%')
+        this.FeatureRow('编辑资料', '', 'me', () => {
+          this.nicknameText = this.book.nickname
+          this.keeperText = this.book.keeper
+          this.profileFromMe = true
+          this.message = ''
+          this.view = 5
+        })
+        this.FeatureRow('心情统计', '', 'leaf', () => { this.view = 10 })
+        this.FeatureRow('手账偏好', '', 'gear', () => { this.openShelf(5) })
+        this.FeatureRow('隐私与 PIN', '', 'gear', () => { this.view = 11 })
+        this.FeatureRow('设置', '', 'gear', () => { this.view = 9 })
+      }.width('100%').padding(15).backgroundColor('#fff9eb').border({ width: 1, color: '#d6c39d' }).borderRadius(13)
     }.width('100%')
+  }
+
+  @Builder
+  StatTile(value: string, label: string) {
+    Column({ space: 5 }) {
+      Text(value).fontSize(26).fontFamily(this.serif).fontColor(this.green).width('100%')
+      Text(label).fontSize(12).fontColor(this.muted).width('100%')
+    }.layoutWeight(1).padding(12).backgroundColor('#fff9eb').border({ width: 1, color: '#d6c39d' }).borderRadius(10)
   }
 
   @Builder
   Stats() {
     Column() {
-      this.Head('心情统计', true)
+
+      Row({ space: 10 }) {
+        this.StatTile(this.book.diaries.length.toString(), '公开记录')
+        this.StatTile(this.favoriteEntries().length.toString(), '重要回忆')
+      }.width('100%').margin({ bottom: 10 })
       Text('只统计未加锁的记录').fontSize(12).fontColor(this.muted).width('100%')
       ForEach(this.moods(), (word: string): void => {
         Row({ space: 8 }) {
           Text(word).fontSize(13).fontColor(this.ink)
           Progress({ value: this.moodCount(word), total: Math.max(1, this.book.diaries.length) })
-            .color('#68774a').layoutWeight(1)
+            .color('#687a4c').layoutWeight(1)
           Text(this.moodCount(word).toString()).fontSize(13).fontColor(this.ink).fontWeight(FontWeight.Bold)
         }.width('100%').padding({ left: 13, right: 13, top: 12, bottom: 12 }).margin({ top: 8 })
-          .backgroundColor('#f8ecd5').border({ width: 1, color: '#bc9a6c' }).borderRadius(11)
+          .backgroundColor('#fff9eb').border({ width: 1, color: '#d6c39d' }).borderRadius(11)
       }, (word: string): string => word)
     }.width('100%')
   }
 
   @Builder
   Settings() {
-    Column() {
-      this.Head('应用设置', true)
-      Button('字号、纸色与提醒').fbtn().onClick(() => { this.openShelf(5) })
-      Button('星璃 AI · 接口与记忆').fbtn().margin({top:8}).onClick(() => {this.openAIChat()})
-      this.Box('默认离线', 'AI 默认关闭。主动发送或测试时才会连接你设置的服务，可能产生费用。')
-      this.Box('关于应用', '今日已存档 · 时光档案馆：日记、图片、四时段与私密档案均在本机处理。')
+    Column({ space: 12 }) {
+      Column() {
+        Text('日常设置').fontSize(22).fontFamily(this.serif).fontColor(this.ink).width('100%')
+        this.FeatureRow('字号、纸色与提醒', '', 'gear', () => { this.openShelf(5) })
+        this.FeatureRow('星璃 AI · 接口与记忆', '', 'books', () => { this.openAIChat() })
+        this.FeatureRow('隐私与 PIN', '', 'gear', () => { this.view = 11 })
+        this.FeatureRow('档案整理与备份', '', 'records', () => { this.openShelf(4) })
+        this.FeatureRow('桌面服务卡片', '', 'home', () => { this.view = 20 })
+      }.width('100%').padding(15).backgroundColor('#fff9eb').border({ width: 1, color: '#d6c39d' }).borderRadius(13)
+      this.Box('关于应用', '默认离线。AI 默认关闭，只有主动发送或测试才联网；日记、图片与私密档案均在本机处理。')
     }.width('100%')
+  }
+
+  @Builder
+  CardPreview() {
+    Column({ space: 12 }) {
+      this.ChosenPortrait(76)
+      Text('今日任务 ' + this.doneToday() + '/' + tasksForDay(this.book,this.today).length).fontSize(18).fontWeight(FontWeight.Bold).fontColor(this.ink)
+      Progress({ value: this.doneToday(), total: Math.max(1,tasksForDay(this.book,this.today).length) }).color(this.green).width('100%')
+      Button('快速记录').fbtn().width('100%').backgroundColor(this.green).fontColor('#fff9eb').onClick(() => { this.edit() })
+      Text('原生桌面服务卡片：可从系统桌面添加，点击可快速打开手账。').fontSize(12).fontColor(this.muted).width('100%')
+    }.width('100%').padding(16).backgroundColor('#fff9eb').border({ width: 1, color: '#d6c39d' }).borderRadius(13)
   }
 
   @Builder
   Privacy() {
     Column() {
-      this.Head('隐私设置', true)
+
       if (!this.vaultReady) {
         Text('系统加密不可用，私密档案功能已关闭。').fontSize(13).fontColor('#7a352f').width('100%')
       } else if (this.pinSet && !this.changingPin) {
@@ -2956,14 +3198,15 @@ struct Index {
   @Builder
   Receipt() {
     Column() {
-      this.Head('存档回执', false)
+
       Column({ space: 8 }) {
-        Text('✦').fontSize(40).fontColor(this.green)
-        Text('存档成功').fontSize(18).fontWeight(FontWeight.Bold).fontColor(this.ink)
+        Image($rawfile('icons/save.png')).width(56).height(56).objectFit(ImageFit.Contain)
+        Text('今天，已被保存。').fontSize(28).fontFamily(this.serif).fontWeight(FontWeight.Bold).fontColor(this.ink)
         Text('「哼，又帮你保存了一份珍贵的回忆。」').fontSize(14).fontColor(this.ink)
         Text('新增档案 +20 XP').fontSize(14).fontColor(this.ink)
-        Button('收下啦').fontSize(14).fontColor('#fff8e9').backgroundColor(this.green).borderRadius(9).margin({ top: 4 })
-          .onClick((): void => { this.closeView(); this.tab = 1 })
+        Button('查看档案').fontSize(14).fontColor('#fff8e9').backgroundColor(this.green).borderRadius(10).width('100%').height(44).margin({ top: 4 })
+          .onClick(() => { this.closeView(); this.tab = 1 })
+        Button('回到小屋').fbtn().width('100%').height(44).onClick(() => { this.closeView(); this.tab = 0 })
       }.width('88%').padding({ left: 12, right: 12, top: 20, bottom: 20 }).margin({ top: 10 })
         .backgroundColor('#fbecd2').border({ width: 1, color: '#b99360' }).borderRadius(16)
         .alignItems(HorizontalAlign.Center).alignSelf(ItemAlign.Center)
@@ -2981,7 +3224,9 @@ struct Index {
               Companion({diary:this.aiDiary,settings:this.aiSource===9,outfit:this.outfit,leave:()=>{this.back()}})
             }.layoutWeight(1).width('100%')
           } else {
-            Scroll() {
+            if (this.view === 0 && this.tab === 0) { this.Mast() }
+            else { this.Head(this.pageTitle(), this.view !== 0 || this.badgeOpen >= 0) }
+            Scroll(this.pageScroller) {
               Column() {
                 if (!this.ready) {
                   if (this.message.length > 0) {
@@ -2995,7 +3240,7 @@ struct Index {
                 } else if (this.view === 2) {
                   this.Detail()
                 } else if (this.view === 3) {
-                  this.Head('私密存档', true)
+
                   this.PinPanel()
                 } else if (this.view === 4) {
                   this.Tasks()
@@ -3022,10 +3267,14 @@ struct Index {
                 } else if (this.view === 15) {
                   this.Receipt()
                 } else if (this.view === 16) {
-                  this.Head('验证身份',true)
+
                   this.PinPanel()
                 } else if (this.view === 17) {
                   this.Shelf()
+                } else if (this.view === 19) {
+                  this.Wardrobe()
+                } else if (this.view === 20) {
+                  this.CardPreview()
                 } else if (this.tab === 0) {
                   this.Home()
                 } else if (this.tab === 1) {
@@ -3046,17 +3295,26 @@ struct Index {
               })
 
           }
+          if (this.view === 1 && !this.discard && (!this.editPrivate || this.vaultOpen)) {
+            Column() {
+              Button(this.working ? '正在保存…' : '保存存档').fontSize(15).fontColor('#fff9eb')
+                .backgroundColor(this.green).borderRadius(10).width('100%').height(44)
+                .enabled(this.ready && !this.working && (!this.editPrivate || this.vaultOpen))
+                .onClick(() => { this.saveDraft() })
+            }.width('100%').padding({ left: 12, right: 12, top: 10, bottom: 10 })
+              .backgroundColor(this.paper).border({ width: { top: 1 }, color: '#d6c39d' })
+          }
           if (this.view !== 8 && (this.view !== 5 || this.profileFromMe)) {
             Row() {
               this.NavItem('小屋', 'home', 0)
               this.NavItem('档案', 'records', 1)
               this.NavItem('成就', 'badges', 2)
               this.NavItem('我的', 'me', 3)
-            }.width('100%').height(58).backgroundColor('#f8e7ca').border({ width: { top: 1 }, color: '#e1bd8c' })
+            }.width('100%').height(58).backgroundColor('#f3e6ce').border({ width: { top: 1 }, color: '#e1bd8c' })
               .padding({ left: 2, right: 2, top: 3, bottom: 4 })
           }
         }.width('100%').height('100%')
-          .backgroundColor(this.paperMode !== 0 ? this.papers[this.paperMode] : (this.view === 0 && this.tab === 0 ? '#f6e1bd' : this.paper))
+          .backgroundColor(this.paperMode !== 0 ? this.papers[this.paperMode] : this.paper)
 
         if (this.message.length > 0 && !this.privacyAction && this.view !== 1 && this.view !== 3 && this.view !== 11 && this.view !== 15) {
           Text(this.message).fontSize(13).fontColor('#ffffff').backgroundColor('#3b4d39')

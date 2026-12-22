@@ -6,18 +6,18 @@ import { offerTea, JournalChat, Turn, initialChat, requestBody, validEndpoint, r
 
 @Extend(Button)
 function paperButton() {
-  .fontSize(13).fontColor('#563a27').backgroundColor('#fff8e9').borderRadius(9)
+  .fontSize(14).fontColor('#513824').backgroundColor('#fff9eb').borderRadius(10)
   .padding({left:11,right:11,top:9,bottom:9}).border({width:1,color:'#decaab'})
 }
 
 @Extend(TextInput)
 function paperInput() {
-  .height(44).border({width:1,color:'#e0cba9'}).fontSize(14).backgroundColor('#fffdf6').fontColor('#513923').borderRadius(8)
+  .height(48).border({width:1,color:'#d6c39d'}).fontSize(15).backgroundColor('#fff9eb').fontColor('#513824').borderRadius(10)
 }
 
 @Extend(Button)
 function mainAction() {
-  .height(44).backgroundColor('#586b42').fontColor('#fffbed').fontSize(15).fontWeight(FontWeight.Medium).borderWidth(0)
+  .height(48).backgroundColor('#687a4c').fontColor('#fff9eb').fontSize(15).fontWeight(FontWeight.Medium).borderWidth(0)
 }
 
 @Extend(Button)
@@ -45,6 +45,7 @@ export struct Companion {
   @State answer: string = ''
   @State memory: string = ''
   @State editing: number = -1
+  @State adding: boolean = false
   @State endpoint: string = ''
   @State model: string = ''
   @State token: string = ''
@@ -56,6 +57,7 @@ export struct Companion {
   private previousAvoid: ChatKeyboardMode = ChatKeyboardMode.OFFSET
   private gone: boolean = false
   private scroll: Scroller = new Scroller()
+  private panelScroll: Scroller = new Scroller()
 
   aboutToAppear(): void {
     this.previousAvoid = this.getUIContext().getKeyboardAvoidMode()
@@ -156,7 +158,7 @@ export struct Companion {
     else if (this.editing >= 0) { next.memories[this.editing] = this.memory.trim() }
     else if (next.memories.length < 20) { next.memories.push(this.memory.trim()) }
     else { this.notice = '已存 20 条，请先整理记忆。'; return }
-    if (await this.persist(next)) { this.memory = ''; this.editing = -1 }
+    if (await this.persist(next)) { this.memory = ''; this.editing = -1; this.adding = false }
   }
 
   private toEnd(): void {
@@ -220,103 +222,115 @@ export struct Companion {
   }
 
   @Builder
+  DividerLine() {
+    Divider().strokeWidth(1).color('#d6c39d').width('100%')
+  }
+
+  @Builder
   SettingsPanel() {
-    Column({space:8}) {
-      Row({space:8}) {
-        Image($rawfile('icons/gear.png')).width(25).height(25).borderRadius(13)
-        Text('连接设置').fontFamily('ArchiveHand').fontSize(21).fontColor('#533421').layoutWeight(1)
-        Text(this.chat.enabled?'已启用':'未启用').fontSize(12).fontColor(this.chat.enabled?'#455b31':'#765338')
+    Column({space:10}) {
+      Row() {
+        Text('AI 连接').fontFamily('ArchiveHand').fontSize(21).fontColor('#513824').layoutWeight(1)
+        Text(this.chat.enabled?'已启用':'未启用').fontSize(13).fontColor('#806f58')
       }.width('100%').margin({bottom:4})
       this.Label('服务地址 · OpenAI 兼容')
       TextInput({text:this.endpoint,placeholder:'https://…/chat/completions'}).paperInput().maxLength(240)
-        .accessibilityText('服务地址').onChange((v:string) => {this.endpoint=v})
+        .fontSize(13).accessibilityText('服务地址').onChange((v:string) => {this.endpoint=v})
       this.Label('模型名称')
       TextInput({text:this.model,placeholder:'输入模型名称'}).paperInput().maxLength(100)
         .accessibilityText('模型名称').onChange((v:string) => {this.model=v})
-      this.Label('API 密钥')
-      TextInput({text:this.token,placeholder:this.chat.key?'已保存，留空沿用':'输入 API Key'}).paperInput()
+      this.Label('API Key')
+      TextInput({text:this.token,placeholder:this.chat.key?'已保存，留空沿用':'请输入你的密钥'}).paperInput()
         .type(InputType.Password).maxLength(512).accessibilityText('API 密钥').onChange((v:string) => {this.token=v})
-      this.Hint('聊天会发送本条、最近 6 轮对话和已存记忆，不会自动读取日记。')
-      this.Hint('密钥仅在本机加密保存。请使用可信服务，测试会发送固定问候，服务商可能计费并保留请求。')
-      Row({space:10}) {
-        Button('保存并启用').paperButton().mainAction().layoutWeight(3).onClick(() => {this.configure('on')})
-        Button('测试连接').paperButton().layoutWeight(2).enabled(this.chat.enabled).onClick(() => {this.send('test')})
-      }.width('100%').margin({top:5})
-    }.sheet()
-    if (this.chat.enabled || this.chat.turns.length) {
-      Flex({wrap:FlexWrap.Wrap,justifyContent:FlexAlign.SpaceAround}) {
-        if (this.chat.enabled) {
-          Button('关闭 AI 并移除密钥').quietAction().onClick(() => {this.configure('off')})
-        }
-        if (this.chat.turns.length) {
-          Button(this.confirm==='clear'?'确认清空聊天':'清空本机聊天').quietAction().fontColor('#923e30').onClick(() => {
-            if (this.confirm==='clear') {this.configure('clear')} else {this.confirm='clear'}
-          })
-        }
-      }.width('100%')
-    }
+      Button('保存并启用').paperButton().mainAction().width('100%').margin({top:8})
+        .onClick(() => {this.configure('on')})
+      Button('测试连接').paperButton().fontColor('#687a4c').height(45).width('100%')
+        .enabled(this.chat.enabled).onClick(() => {this.send('test')})
+      this.Hint('密钥加密保存在本机。测试可能产生费用，服务商可能保留请求。')
+      this.Hint('聊天会发送本条消息、最近 6 轮对话和已存记忆，不会自动读取日记。')
+      this.DividerLine()
+      Text('数据管理').fontFamily('ArchiveHand').fontSize(20).fontColor('#513824').width('100%')
+      Button(this.confirm==='clear'?'再次确认清空聊天':'清空本机聊天  ›')
+        .quietAction().fontColor('#9d5342').width('100%').height(44)
+        .enabled(this.chat.turns.length>0).onClick(() => {
+          if (this.confirm==='clear') {this.configure('clear')} else {this.confirm='clear'}
+        })
+      Button('关闭 AI 并移除密钥  ›').quietAction().fontColor('#9d5342').width('100%').height(44)
+        .enabled(this.chat.enabled).onClick(() => {this.configure('off')})
+    }.width('100%').alignItems(HorizontalAlign.Start).padding({bottom:8})
   }
 
   @Builder
   MemoryPanel() {
     Column({space:11}) {
-      Row({space:8}) {
-        Image($rawfile('replica/books-soft.png')).objectFit(ImageFit.Contain).width(30).height(30)
-        Text('星璃的记忆簿').fontFamily('ArchiveHand').fontSize(22).fontColor('#533421').layoutWeight(1)
-        Text(this.chat.memories.length+' / 20').fontSize(13).fontColor('#736046')
+      Row() {
+        Text('记住的事').fontFamily('ArchiveHand').fontSize(21).fontColor('#513824').layoutWeight(1)
+        Text(this.chat.memories.length+' / 20').fontSize(13).fontColor('#806f58')
       }.width('100%')
-      this.Hint('长按自己的消息可加入记忆。每次聊天都会带上这些记忆。忘记一件事后，原聊天仍会保留。')
-      TextInput({text:this.memory,placeholder:'比如，我喜欢在雨天读书'}).paperInput().maxLength(120)
-        .onChange((v:string) => {this.memory=v})
-      Row({space:8}) {
-        if (this.editing>=0) {
-          Button('取消').paperButton().onClick(()=>{this.editing=-1;this.memory=''})
-        }
-        Button(this.editing<0?'记住这件事':'保存修改').paperButton().mainAction().layoutWeight(1)
-          .onClick(() => {this.writeMemory()})
-      }.width('100%')
-    }.sheet()
-    if (!this.chat.memories.length) {
-      Column({space:8}) {
-        Image($rawfile('replica/books-soft.png')).width(68).height(60).objectFit(ImageFit.Contain)
-        Text('第一页，留给你最想记住的事。').fontFamily('ArchiveHand').fontSize(17).fontColor('#765136')
-      }.width('100%').padding(18)
-    }
-    ForEach(this.chat.memories,(fact:string,n:number) => {
-      Row({space:12}) {
-        Text((n<9?'0':'')+(n+1)).fontFamily('ArchiveHand').fontSize(22).fontColor('#916133')
-        Column({space:4}) {
-          Text(fact).width('100%').fontSize(16).lineHeight(25).fontColor('#513923')
-          Row() {
-            Button('修改').quietAction().onClick(() => {this.memory=fact;this.editing=n})
-            Button('忘记').quietAction().fontColor('#964d3e').onClick(() => {this.writeMemory(n)})
-          }.alignSelf(ItemAlign.End)
-        }.layoutWeight(1)
-      }.width('100%').padding({left:15,right:10,top:14,bottom:5})
-        .backgroundColor(n%2===0?'#fff5dc':'#edf0db').borderRadius(10)
-        .border({width:{left:4},color:n%2===0?'#c79b59':'#87945d'})
-    },(fact:string,n:number)=>n+'-'+fact)
+      this.Hint('由你确认、修改或忘记。每次聊天都会使用这些记忆。')
+      this.DividerLine()
+      if (!this.chat.memories.length) {
+        Text('第一页，留给你最想记住的事。').fontSize(15).fontColor('#806f58')
+          .width('100%').padding({top:14,bottom:14})
+      }
+      ForEach(this.chat.memories,(fact:string,n:number) => {
+        Column({space:0}) {
+          Row({space:14}) {
+            Text((n<9?'0':'')+(n+1)).fontFamily('ArchiveHand').fontSize(21).fontColor('#687a4c').width(30)
+            Column({space:6}) {
+              Text(fact).width('100%').fontSize(16).lineHeight(25).fontColor('#513824')
+              Text('已确认保存').fontSize(12).fontColor('#806f58').width('100%')
+              Row({space:5}) {
+                Button('修改').quietAction().fontColor('#687a4c').onClick(() => {
+                  this.memory=fact;this.editing=n;this.adding=true;this.toMemoryEditor()
+                })
+                Button('忘记').quietAction().fontColor('#9d5342').onClick(() => {this.writeMemory(n)})
+              }.width('100%')
+            }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+          }.width('100%').alignItems(VerticalAlign.Top).padding({top:10,bottom:4})
+          this.DividerLine()
+        }.width('100%')
+      },(fact:string,n:number)=>n+'-'+fact)
+      if (this.adding || this.editing>=0) {
+        TextInput({text:this.memory,placeholder:'比如，我喜欢在雨天读书'}).paperInput().maxLength(120)
+          .accessibilityText('记忆内容').onChange((v:string) => {this.memory=v})
+        Row({space:8}) {
+          Button('取消').paperButton().onClick(()=>{this.editing=-1;this.memory='';this.adding=false})
+          Button(this.editing<0?'记住这件事':'保存修改').paperButton().mainAction().layoutWeight(1)
+            .onClick(() => {this.writeMemory()})
+        }.width('100%')
+      } else {
+        Button('＋ 添加一条记忆').paperButton().fontColor('#687a4c').fontSize(16).height(52).width('100%')
+          .margin({top:12}).enabled(this.chat.memories.length<20).onClick(()=>{
+            this.editing=-1;this.memory='';this.adding=true;this.toMemoryEditor()
+          })
+      }
+      this.Hint('忘记后，原聊天仍会保留在本机。')
+    }.width('100%').alignItems(HorizontalAlign.Start)
   }
 
   @Builder
   LetterPanel() {
+    Text('发送前预览').fontFamily('ArchiveHand').fontSize(21).fontColor('#513824').width('100%')
+    this.Hint('只发送这一篇公开日记的标题和正文，不附图片、聊天或其他记忆。')
+    this.Hint('本次接收方：'+this.chat.endpoint.split('/')[2]+' · '+this.chat.model)
     Column({space:12}) {
-      Row() {
-        Text('致星璃').fontFamily('ArchiveHand').fontSize(24).fontColor('#713b27').layoutWeight(1)
-        Image($rawfile('replica/leaf-soft.png')).objectFit(ImageFit.Contain).width(36).height(36).rotate({angle:9})
-      }.width('100%')
-      Text(this.diary).fontSize(16).lineHeight(28).fontColor('#513923').width('100%')
-        .backgroundImage($rawfile('replica/ruled.png'),ImageRepeat.Y)
-        .backgroundImageSize({width:'100%',height:28}).backgroundImagePosition(Alignment.TopStart)
-      Text('✦  今日手记').fontFamily('ArchiveHand').fontSize(15).fontColor('#89613a').alignSelf(ItemAlign.End)
-    }.sheet().backgroundColor('#fff5df').border({width:{left:4,top:1,right:1,bottom:1},color:'#d2af79'})
-    this.Hint('只发送上面的公开标题和正文，不附图片、聊天或记忆。回信仅本次显示。')
+      Text(this.diary.split('\n')[0]).fontFamily('ArchiveHand').fontSize(22).fontColor('#513824').width('100%')
+      Text('本次选中的日记').fontSize(12).fontColor('#806f58').width('100%')
+      this.DividerLine()
+      Text(this.diary.indexOf('\n')>=0?this.diary.slice(this.diary.indexOf('\n')+1):'')
+        .fontSize(16).lineHeight(28).fontColor('#513824').width('100%').copyOption(CopyOptions.InApp)
+    }.sheet().backgroundColor('#fff9eb').border({width:1,color:'#d6c39d'})
     Button(this.answer?'再次发送给星璃':'确认发送给星璃').paperButton().mainAction().width('100%').onClick(() => {this.send('diary')})
+    this.Hint('回信只显示在本次页面，不写入聊天记录或记忆。')
     if (this.answer) {
-      Column({space:10}) {
-        Text('星璃的回信').fontFamily('ArchiveHand').fontSize(21).fontColor('#485835')
-        Text(this.answer).fontSize(16).lineHeight(26).fontColor('#513923')
-      }.sheet().backgroundColor('#eef1de')
+      this.DividerLine()
+      Row({space:10}) {
+        this.Portrait()
+        Text('星璃的回信').fontFamily('ArchiveHand').fontSize(21).fontColor('#687a4c').layoutWeight(1)
+      }.width('100%')
+      Text(this.answer).fontSize(16).lineHeight(26).fontColor('#513824').width('100%')
+        .copyOption(CopyOptions.InApp).padding(16).backgroundColor('#fff9eb').borderRadius(12)
     }
   }
 
@@ -338,6 +352,12 @@ export struct Companion {
     }.width(38).height(38).clip(true).backgroundColor('#fff3da').borderRadius(19).border({width:1,color:'#cfaa73'})
   }
 
+  private toMemoryEditor(): void {
+    setTimeout(() => {
+      if (this.active() && this.page===2 && this.adding) { this.panelScroll.scrollEdge(Edge.Bottom) }
+    },100)
+  }
+
   private changePage(n:number): void {
     if (this.busy) { return }
     if (this.page===1) {
@@ -353,27 +373,45 @@ export struct Companion {
 
   @Builder
   Header() {
-    Row({space:5}) {
-      Button('‹').fontSize(31).height(44).width(36).padding(0).fontColor('#593822').backgroundColor(Color.Transparent)
+    Row({space:7}) {
+      Button('‹').fontSize(31).height(44).width(40).padding(0).fontColor('#513824').backgroundColor(Color.Transparent)
         .accessibilityText('返回').onClick(()=>{this.leave()})
-      this.Portrait()
-      Text(this.page===2?'记忆簿':this.page===1?'陪伴设置':this.diary?'星璃的回信':'星璃')
-        .fontFamily('ArchiveHand').fontSize(23).fontColor('#52341f').layoutWeight(1).margin({left:5})
-      if (this.page!==0) {
-        Button(this.diary?'回信':'聊天').quietAction().fontSize(15).onClick(()=>{this.changePage(0)})
-      }
-      if (this.page!==2) {
+      if (this.page===0 && !this.diary) {
+        this.Portrait()
+        Column({space:2}) {
+          Text('星璃').fontFamily('ArchiveHand').fontSize(23).fontColor('#513824')
+          Text('档案馆 · 陪你聊一会儿').fontSize(11).fontColor('#806f58')
+        }.layoutWeight(1).alignItems(HorizontalAlign.Start)
         Button() {
           Image($rawfile('icons/books.png')).width(26).height(26).borderRadius(6)
-        }.width(40).height(44).padding(0).backgroundColor(Color.Transparent).accessibilityText('记忆簿').onClick(()=>{this.changePage(2)})
-      }
-      if (this.page!==1) {
+        }.width(40).height(44).padding(0).backgroundColor(Color.Transparent)
+          .accessibilityText('记忆簿').onClick(()=>{this.changePage(2)})
         Button() {
           Image($rawfile('icons/gear.png')).width(26).height(26).borderRadius(13)
-        }.width(40).height(44).padding(0).backgroundColor(Color.Transparent).accessibilityText('陪伴设置').onClick(()=>{this.changePage(1)})
+        }.width(40).height(44).padding(0).backgroundColor(Color.Transparent)
+          .accessibilityText('陪伴设置').onClick(()=>{this.changePage(1)})
+      } else {
+        Text(this.page===2?'星璃的记忆簿':this.page===1?'陪伴设置':'写给星璃看')
+          .fontFamily('ArchiveHand').fontSize(21).fontColor('#513824').layoutWeight(1).maxLines(1)
+          .textOverflow({overflow:TextOverflow.Ellipsis})
+        if (this.page!==0) {
+          Button(this.diary?'回信':'聊天').quietAction().fontSize(15).onClick(()=>{this.changePage(0)})
+        }
+        if (this.page!==2) {
+          Button() {
+            Image($rawfile('icons/books.png')).width(24).height(24).borderRadius(6)
+          }.width(38).height(44).padding(0).backgroundColor(Color.Transparent)
+            .accessibilityText('记忆簿').onClick(()=>{this.changePage(2)})
+        }
+        if (this.page!==1) {
+          Button() {
+            Image($rawfile('icons/gear.png')).width(24).height(24).borderRadius(12)
+          }.width(38).height(44).padding(0).backgroundColor(Color.Transparent)
+            .accessibilityText('陪伴设置').onClick(()=>{this.changePage(1)})
+        }
       }
-    }.width('100%').height(62).padding({left:5,right:9}).backgroundColor('#f8e7ca')
-      .border({width:{bottom:1},color:'#dfc298'})
+    }.width('100%').height(66).padding({left:5,right:9}).backgroundColor('#f3e6ce')
+      .border({width:{bottom:1},color:'#d6c39d'})
   }
 
   @Builder
@@ -382,7 +420,9 @@ export struct Companion {
       MenuItem({content:'加入记忆'}).onClick(()=>{
         this.editing=-1
         this.memory=text.slice(0,120)
+        this.adding=true
         this.changePage(2)
+        this.toMemoryEditor()
       })
     }
   }
@@ -390,19 +430,20 @@ export struct Companion {
   @Builder
   Bubble(turn:Turn) {
     if (turn.role==='user') {
-      Text(turn.content).fontSize(17).fontFamily('ArchiveHand').lineHeight(25).fontColor('#fff9ed')
+      Text(turn.content).fontSize(16).lineHeight(24).fontColor('#fff9eb')
         .padding({left:16,right:16,top:10,bottom:10}).constraintSize({maxWidth:'81%'})
-        .backgroundColor('#687844').borderRadius(21).alignSelf(ItemAlign.End)
+        .backgroundColor('#687a4c').borderRadius(15).alignSelf(ItemAlign.End)
         .accessibilityDescription('长按加入记忆')
         .bindContextMenu(this.RememberMenu.bind(this,turn.content),ResponseType.LongPress)
     } else {
       Row({space:11}) {
         this.Portrait()
         Column({space:12}) {
-          Text(turn.content).fontSize(17).fontFamily('ArchiveHand').lineHeight(26).fontColor('#543622')
-            .copyOption(CopyOptions.InApp).padding({top:6})
+          Text(turn.content).fontSize(16).lineHeight(25).fontColor('#513824')
+            .copyOption(CopyOptions.InApp).padding({left:12,right:12,top:10,bottom:10})
+            .constraintSize({maxWidth:'100%'}).backgroundColor('#fff9eb').borderRadius(12)
           if (turn.tea) {
-            Image($rawfile('xingli-tea.png')).objectFit(ImageFit.Contain).width(130).height(130).alt('星璃捧着一杯热茶')
+            Image($rawfile('xingli-tea.png')).objectFit(ImageFit.Contain).width(136).height(136).alt('星璃捧着一杯热茶')
           }
         }.layoutWeight(1).alignItems(HorizontalAlign.Start)
       }.alignItems(VerticalAlign.Top).width('100%')
@@ -418,11 +459,15 @@ export struct Companion {
         }
         Row({space:11}) {
           this.Portrait()
-          Text(this.welcome).fontFamily('ArchiveHand').fontSize(17).lineHeight(26).fontColor('#543622').layoutWeight(1)
+          Column() {
+            Text(this.welcome).fontSize(16).lineHeight(25).fontColor('#513824')
+              .padding({left:12,right:12,top:10,bottom:10}).backgroundColor('#fff9eb').borderRadius(12)
+              .constraintSize({maxWidth:'100%'})
+          }.layoutWeight(1).alignItems(HorizontalAlign.Start)
         }.width('100%')
         ForEach(this.chat.turns.slice(-this.shown),(turn:Turn) => {
           if (turn.time) {
-            Text(turn.time).fontSize(13).fontColor('#876342')
+            Text(turn.time).fontSize(12).fontColor('#806f58')
           }
           this.Bubble(turn)
         },(turn:Turn,n:number)=>n+'-'+turn.content+'-'+turn.time+'-'+turn.tea)
@@ -433,8 +478,8 @@ export struct Companion {
         .layoutWeight(1).backgroundColor(Color.Transparent).fontColor('#513923').onChange((v:string)=>{this.input=v})
       Button('↑').width(39).height(39).padding(0).fontSize(26).fontColor('#fffaec').backgroundColor('#687844')
         .accessibilityText('发送').onClick(()=>{this.send('chat')})
-    }.width('93%').padding({left:4,right:6,top:2,bottom:2}).backgroundColor('#fff5df')
-      .borderRadius(28).border({width:1,color:'#cfaa73'}).margin({top:5,bottom:13})
+    }.width('93%').padding({left:4,right:6,top:2,bottom:2}).backgroundColor('#fff9eb')
+      .borderRadius(28).border({width:1,color:'#d6c39d'}).margin({top:5,bottom:13})
   }
 
   build() {
@@ -447,14 +492,13 @@ export struct Companion {
         if (this.page===0 && this.chat.enabled && !this.diary) {
           this.Conversation()
         } else {
-          Scroll() {
+          Scroll(this.panelScroll) {
             Column({space:14}) {
               if (this.page===1) {
                 this.SettingsPanel()
               } else if (this.page===2) {
                 this.MemoryPanel()
               } else if (this.chat.enabled) {
-                Text(this.chat.model+'  ·  '+this.chat.endpoint.split('/')[2]).fontSize(12).fontColor('#745637')
                 this.LetterPanel()
               } else {
                 this.DisabledPanel()
@@ -463,6 +507,6 @@ export struct Companion {
           }.layoutWeight(1).width('100%').align(Alignment.Top)
         }
       }
-    }.width('100%').height('100%').enabled(!this.busy)
+    }.width('100%').height('100%').backgroundColor('#faf0dd').enabled(!this.busy)
   }
 }
