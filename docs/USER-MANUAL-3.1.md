@@ -1,14 +1,14 @@
 # 今日已存档 · 3.1 用户使用说明书
 
 > 版本：鸿蒙 OpenHarmony API 20 **3.1.0 源码候选版**，2026-12-23。
-> 本说明书对应已确认的 3.1 设计预览及本次鸿蒙源码更新，不代表已生成新的 HAP。Android 同步为 1.2.0-beta 源码，尚未签名构建新版 APK；两个平台的安装包、功能和数据格式各自独立。
+> 本说明书对应已确认的 3.1 设计预览及本次鸿蒙源码更新，不代表已生成新的 HAP。Android 已发布 1.2.0-beta 稳定签名测试 APK（[下载](https://github.com/Kal-tist-star/TodayArchive/releases/download/android-v1.2.0-beta.1/TodayArchive-Android-1.2.0-beta.apk)）；两个平台的安装包、功能和数据格式各自独立。
 
 ## 01｜它能帮我做什么？
 
 记下普通的一天、回看过去的自己、完成几个小目标，或者和档案管理员星璃聊聊。核心是「记录—回顾—陪伴」，不要求每日打卡或开启 AI。数据首先留在本机，不需要注册账号。
 
 - [3.1 离线交互预览](showcase/preview-3.1.html)（下载 HTML 后用浏览器打开，无需网络。）
-- [已有安装包](https://github.com/Kal-tist-star/TodayArchive/releases)（旧版，尚不包含本次源码更新。）
+- [安卓新版 APK](https://github.com/Kal-tist-star/TodayArchive/releases/download/android-v1.2.0-beta.1/TodayArchive-Android-1.2.0-beta.apk) · [已有鸿蒙 HAP](https://github.com/Kal-tist-star/TodayArchive/releases)（鸿蒙包仍为旧版，尚不含本次源码更新。）
 - [构建和签名](../BUILD-DEV-ECO.md) · [原版完整功能指南](../GUIDE.md)
 
 ## 02｜第一次打开
@@ -102,6 +102,6 @@ node --test tests/*.test.cjs
 
 ## 09｜Android 1.2.0-beta（3.1 体验同步）
 
-Android 支持 7.0+，沿用本机 WebView、设备密钥、加密便携备份、原稳定发行签名与既有连续/节省聊天模式。主入口与 3.1 鸿蒙一致，支持快速记录、原戳戳、独立星璃、档案及我的。聊天草稿独立于普通草稿，可恢复，明确存档后按消息 ID 排除已用来源；不额外请求模型。Android 原有格式上限仍保留，如正文/未来信 20000、聊天 2000、标签 200、标题 48、任务 36、记忆 120 字。不要把鸿蒙 PIN 或 HAP 的说明当作 Android 行为。详见 [Android 使用与构建说明](../android/README.md)；安装、真机、真实 AI 行为待核实。
+Android 支持 7.0+，沿用本机 WebView、设备密钥、加密便携备份、原稳定发行签名与既有连续/节省聊天模式。主入口与 3.1 鸿蒙一致，支持快速记录、原戳戳、独立星璃、档案及我的。聊天草稿独立于普通草稿，可恢复，明确存档后按消息 ID 排除已用来源；不额外请求模型。Android 原有格式上限仍保留，如正文/未来信 20000、聊天 2000、标签 200、标题 48、任务 36、记忆 120 字。不要把鸿蒙 PIN 或 HAP 的说明当作 Android 行为。详见 [Android 使用与构建说明](../android/README.md)；已通过 GitHub Actions 移动浏览器（模拟原生桥）及 APK 原证书签名构建；实际真机安装、真实 AI 行为待核实。
 
-**发布注意：** 当前只更新源码；原有 GitHub Actions 发布工作流仍配置旧版文件名，须先同步版本及签名发布配置后再运行，不要将旧版标签或 APK 当作新版。
+**发布注意：** [Android 1.2.0-beta.1](https://github.com/Kal-tist-star/TodayArchive/releases/tag/android-v1.2.0-beta.1) 已发布，APK 与 SHA-256 校验文件均已上传；[构建记录](https://github.com/Kal-tist-star/TodayArchive/actions/runs/51122392112) 全绿。现有固定签名 beta 可覆盖升级，早期临时签名 alpha 先备份、不要直接卸载。鸿蒙 HAP 未更新。

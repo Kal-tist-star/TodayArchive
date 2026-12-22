@@ -29,7 +29,7 @@
 | 平台 | 当前状态 | 获取方式 |
 |:---|:---|:---|
 | 鸿蒙（OpenHarmony） | API 20 · **3.1.0 源码候选版**；旧版 HAP 需配置签名 | [HAP 开发包（Releases）](https://github.com/Kal-tist-star/TodayArchive/releases) · [下载完整源码 ZIP](https://github.com/Kal-tist-star/TodayArchive/archive/refs/heads/main.zip) · [构建与签名说明](BUILD-DEV-ECO.md) |
-| Android（安卓） | **1.2.0-beta 源码（3.1 体验）**；原固定签名机制保留，发布包暂为 1.1.1 | [Android 测试版下载（Releases）](https://github.com/Kal-tist-star/TodayArchive/releases) · [Android 源码与构建说明](android/README.md) |
+| Android（安卓） | **1.2.0-beta（3.1 体验）**；固定发行签名 APK 已验证 | [下载 Android 1.2.0-beta APK](https://github.com/Kal-tist-star/TodayArchive/releases/download/android-v1.2.0-beta.1/TodayArchive-Android-1.2.0-beta.apk) · [Release](https://github.com/Kal-tist-star/TodayArchive/releases/tag/android-v1.2.0-beta.1) · [Android 源码与构建说明](android/README.md) |
 
 > Android beta 的新增原生功能尚待真机验收。此前 alpha 使用不同测试签名，不能直接覆盖，新版固定发行签名；不要为升级卸载旧版或清除数据。
 >
@@ -46,7 +46,7 @@
 
 [**阅读新版说明书**](docs/USER-MANUAL-3.1.md) · [**下载离线交互预览（HTML）**](https://raw.githubusercontent.com/Kal-tist-star/TodayArchive/main/docs/showcase/preview-3.1.html)（保存为 HTML，双击打开；只使用模拟数据。）
 
-> 3.1 鸿蒙源码候选版已经更新，42 项宿主逻辑与源码检查通过，交互预览逻辑通过。新 ArkUI/HAP 编译、真实设备、真实模型服务未核实；安卓 1.2.0-beta 源码同步，已通过核心与 DOM 状态测试，尚未完成签名 APK 构建；现有发布工作流仍需更新版本文件名后才能打包。Releases 中的已有安装包仍为旧版。预览的界面及部分行为与实际原生候选版有差异，说明书列出验收范围。
+> 3.1 鸿蒙源码候选版已经更新，42 项宿主逻辑与源码检查通过，交互预览逻辑通过。新 ArkUI/HAP 编译、真实设备、真实模型服务未核实；安卓 1.2.0-beta 已通过核心、移动浏览器模拟及原证书签名构建，[测试版 APK 已发布](https://github.com/Kal-tist-star/TodayArchive/releases/tag/android-v1.2.0-beta.1)。鸿蒙 HAP 仍为旧版。预览的界面及部分行为与实际原生候选版有差异，说明书列出验收范围。
 
 ## 功能展示
 
@@ -115,7 +115,7 @@ Android 版保留录入日记、任务与 XP、搜索/日历/收藏、时节切�
 
 - 无需联网即可使用本地记录和离线陪伴功能。
 - 用户主动启用 AI 时，填写可信服务的 HTTPS 地址、模型名称和自己的 API Key。
-- 自由聊天请求携带角色指令、当前消息及相关确认记忆。鸿蒙最近 6 轮；安卓 1.1.1 连续模式按预算最多 24 轮，并按需召回相关旧聊天摘录。不自动读取日记。
+- 自由聊天请求携带角色指令、当前消息及相关确认记忆。鸿蒙最近 6 轮；安卓 1.2.0 继承 1.1.1 连续模式按预算最多 24 轮，并按需召回相关旧聊天摘录。不自动读取日记。
 - 公开日记可在发送前预览并单独确认，只发送所选篇目的标题和正文。私密档案不提供 AI 回信入口。
 - AI 密钥、聊天及记忆使用本机系统密钥加密保存。关闭 AI 后移除已保存的密钥。
 
@@ -186,7 +186,7 @@ TodayArchive/
 
 ## 验证与进度
 
-**当前 3.1：鸿蒙 42/42 宿主检查通过；安卓三组核心/DOM 状态测试通过，新增真实浏览器测试待 CI；新安装包未构建，真机未经核实。**
+**当前 3.1：鸿蒙 42/42 宿主检查通过；安卓三组核心/DOM 状态测试、移动浏览器 3.1 回归、加密备份宿主验证及 APK 固定发行签名全部通过（[Actions](https://github.com/Kal-tist-star/TodayArchive/actions/runs/51122392112)）；新 HAP 未编译，真机未经核实。**
 
 | 类别 | 2026-12-22 历史版本验证结果 |
 |:---|:---|

@@ -39,7 +39,7 @@ python android/build-windows.py
 
 ## 验证
 
-1.2.0-beta 源码保留原包名、固定发行签名流程与加密数据格式；发布流水线需通过构建、证书检查及宿主回归，才应提供 APK。宿主测试使用虚构数据和模拟原生桥，不能代替 Android 真机验证；此版本不宣称已实际测试真实 AI 服务、系统相册、提醒或加密文件迁移。
+1.2.0-beta 源码保留原包名、固定发行签名流程与加密数据格式；[1.2.0-beta.1 已发布](https://github.com/Kal-tist-star/TodayArchive/releases/tag/android-v1.2.0-beta.1)，可[下载 APK](https://github.com/Kal-tist-star/TodayArchive/releases/download/android-v1.2.0-beta.1/TodayArchive-Android-1.2.0-beta.apk)；[流水线](https://github.com/Kal-tist-star/TodayArchive/actions/runs/51122392112) 已通过构建、固定证书检查、加密备份回归与新版移动浏览器测试。宿主测试使用虚构数据和模拟原生桥，不能代替 Android 真机验证；此版本不宣称已实际测试真实 AI 服务、系统相册、提醒或加密文件迁移。
 
 可从仓库根目录准备宿主测试：
 
