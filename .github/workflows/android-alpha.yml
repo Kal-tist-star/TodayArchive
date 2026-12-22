@@ -18,7 +18,8 @@ concurrency:
 jobs:
   build:
     # Only the single owner-approved 1.2.0-beta.1 release commit uses signing secrets.
-    if: github.event_name == 'workflow_dispatch' || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'release(android): 1.2.0-beta.1')
+    if: >-
+      github.event_name == 'workflow_dispatch' || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'release(android): 1.2.0-beta.1')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -110,7 +111,8 @@ jobs:
   publish:
     # Public release is specifically scoped to 1.2.0-beta.1, never to another version.
     needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'release(android): 1.2.0-beta.1'
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'release(android): 1.2.0-beta.1'
     runs-on: ubuntu-latest
     permissions:
       contents: write
