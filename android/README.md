@@ -15,10 +15,10 @@ bash android/build.sh
 默认直接读取仓库的 `entry/src/main/resources/rawfile/` 和 `AppScope/resources/base/media/app_icon.png`。可通过 `TODAYARCHIVE_ASSET_ROOT`、`TODAYARCHIVE_APP_ICON` 指向其他位置。无需 Gradle 或外部 Java 库。
 
 生成文件：
-- `android/build/TodayArchive-Android-1.0.1-beta-test.apk`
+- `android/build/TodayArchive-Android-1.1.0-beta-test.apk`
 - 同名 `.sha256` 校验文件
 
-本机构建默认生成并复用本地测试签名；指定稳定发行密钥后输出 TodayArchive-Android-1.0.1-beta.apk。公开发行已配置固定签名与证书校验；详见 [签名说明](SIGNING.md)。脚本支持 `ARCHIVE_SIGNING_KEYSTORE`、`ARCHIVE_SIGNING_ALIAS`、`ARCHIVE_SIGNING_PASSWORD`、`ARCHIVE_SIGNING_KEY_PASSWORD`。旧 alpha 测试版与固定签名 beta 无法原地覆盖安装；不要随意卸载已有版本，否则可能丢失本地档案。签名密钥和构建输出不可提交到 Git。
+本机构建默认生成并复用本地测试签名；指定稳定发行密钥后输出 TodayArchive-Android-1.1.0-beta.apk。公开发行已配置固定签名与证书校验；详见 [签名说明](SIGNING.md)。脚本支持 `ARCHIVE_SIGNING_KEYSTORE`、`ARCHIVE_SIGNING_ALIAS`、`ARCHIVE_SIGNING_PASSWORD`、`ARCHIVE_SIGNING_KEY_PASSWORD`。旧 alpha 测试版与固定签名 beta 无法原地覆盖安装；不要随意卸载已有版本，否则可能丢失本地档案。签名密钥和构建输出不可提交到 Git。
 
 ### Windows 原生构建
 
@@ -54,3 +54,8 @@ CHROMIUM_PATH=/usr/bin/chromium node tests/ui-test.cjs
 ```
 
 测试覆盖首次引导、任务 XP 防重复、日记新增/编辑/搜索/日历/收藏、季节/时段、戳戳反馈、离线陪伴与记忆、刷新持久化、主要页面切换。宿主浏览器使用 localStorage 测试替代层，而非原生存储桥；因此该结果不能代替真机验证。截图生成在 `build/android-host-home.png`。
+
+## 星璃 1.1.0
+- 自动整理使用本地规则提取明确候选，用户审核；相关召回限制内容，不额外调用付费模型。保留最多 80 条确认记忆与最多 60 条候选，以及来源/日期、纠错与删除记录。
+- 可选本地约定提醒默认关闭；确认新约定后次日 10 点提醒一次，后台不联网。
+- 运行 node android/tests/xingli-core-test.cjs，并在准备包含原版资源的 web-test 目录后运行 python android/tests/xingli-ui-test.py。

@@ -199,7 +199,7 @@ public class MainActivity extends Activity {
                     finally{Arrays.fill(decrypted,(byte)0);}
                     // Existing Keystore and authenticated atomic replacement, never restore another device key.
                     writeVault("archive.vault",state);
-                    runOnUiThread(new Runnable(){public void run(){pendingFocusEnd=0;FocusAlarmReceiver.cancel(MainActivity.this);}});
+                    runOnUiThread(new Runnable(){public void run(){pendingFocusEnd=0;FocusAlarmReceiver.cancel(MainActivity.this);pendingXingliAt=0;XingliReminderReceiver.cancel(MainActivity.this);}});
                 }
                 ok=true;
             }catch(Exception e){
@@ -217,8 +217,26 @@ public class MainActivity extends Activity {
         }
         if(!FocusAlarmReceiver.schedule(this,end))js("receiveFocusNotificationStatus","系统通知已关闭，无法设置专注提醒");
     }
+    private static final int XINGLI_PERMISSION_REQ=2819;
+    private long pendingXingliAt=0;
+    private void requestXingli(long at){
+        if(at<=System.currentTimeMillis()||at>System.currentTimeMillis()+48L*3600000L)return;
+        pendingXingliAt=at;
+        // Never request a system permission during startup or automatic scheduling.
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return;
+        if(!XingliReminderReceiver.schedule(this,at))js("receiveXingliNotificationStatus","系统通知已关闭，无法提醒");
+    }
+    private void enableXingliNotifications(){
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},XINGLI_PERMISSION_REQ);
+    }
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
         super.onRequestPermissionsResult(request,permissions,results);
+        if(request==XINGLI_PERMISSION_REQ){
+            if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED){
+                if(pendingXingliAt>System.currentTimeMillis()&&!XingliReminderReceiver.schedule(this,pendingXingliAt))js("receiveXingliNotificationStatus","系统通知已关闭");
+            }else{pendingXingliAt=0;XingliReminderReceiver.cancel(this);js("receiveXingliNotificationStatus","通知权限未开启，仍可在小屋聊天");}
+        }
         if(request==NOTIFICATION_PERMISSION_REQ && pendingFocusEnd>System.currentTimeMillis()){
             if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED){
                 if(!FocusAlarmReceiver.schedule(this,pendingFocusEnd))js("receiveFocusNotificationStatus","系统通知已关闭");
@@ -240,7 +258,7 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public String restoreBackup(){
             try{String state=readVault("backup.vault");if(state.isEmpty())return envelope(false,"没有可恢复的本机备份");
-                JSONObject restored=new JSONObject(state);restored.put("aiConsent","");state=restored.toString();writeVault("archive.vault",state);return envelope(true,state);}
+                JSONObject restored=new JSONObject(state);restored.put("aiConsent","");JSONObject x=restored.optJSONObject("xingli");if(x!=null){x.put("notify",false);x.put("reminderAt",0);x.put("reminderId","");}state=restored.toString();writeVault("archive.vault",state);runOnUiThread(new Runnable(){public void run(){pendingXingliAt=0;XingliReminderReceiver.cancel(MainActivity.this);}});return envelope(true,state);}
             catch(Exception e){return envelope(false,"恢复失败，原档案未覆盖");}
         }
         @JavascriptInterface public String aiConfig(){
@@ -277,6 +295,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void importPortableBackup(String password){startPortable("import",password);}
         @JavascriptInterface public void scheduleFocusNotification(long endMillis){runOnUiThread(new Runnable(){public void run(){requestFocus(endMillis);}});}
         @JavascriptInterface public void cancelFocusNotification(){runOnUiThread(new Runnable(){public void run(){pendingFocusEnd=0;FocusAlarmReceiver.cancel(MainActivity.this);}});}
+        @JavascriptInterface public void enableXingliNotifications(){runOnUiThread(new Runnable(){public void run(){MainActivity.this.enableXingliNotifications();}});}
+        @JavascriptInterface public void scheduleXingliReminder(long at){runOnUiThread(new Runnable(){public void run(){requestXingli(at);}});}
+        @JavascriptInterface public void cancelXingliReminder(){runOnUiThread(new Runnable(){public void run(){pendingXingliAt=0;XingliReminderReceiver.cancel(MainActivity.this);}});}
         @JavascriptInterface public void requestAi(String id,String kind,String messagesJson){startAi(id,kind,messagesJson,!"test".equals(kind));}
         @JavascriptInterface public void requestAiNonStreaming(String id,String kind,String messagesJson){startAi(id,kind,messagesJson,false);}
         @JavascriptInterface public void cancelAi(String id){cancelAiJob(id);}

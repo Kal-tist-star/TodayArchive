@@ -36,7 +36,7 @@ def main():
     if os.environ.get("ARCHIVE_REQUIRE_RELEASE_SIGNING") == "1" and not release:
         raise SystemExit("Release signing is required.")
     OUTPUT.mkdir(exist_ok=True)
-    out = OUTPUT / ("TodayArchive-Android-1.0.1-beta.apk" if release else "TodayArchive-Android-1.0.1-beta-test.apk")
+    out = OUTPUT / ("TodayArchive-Android-1.1.0-beta.apk" if release else "TodayArchive-Android-1.1.0-beta-test.apk")
     with tempfile.TemporaryDirectory(prefix="stage-", dir=OUTPUT) as path:
         stage = pathlib.Path(path)
         for d in ("classes", "dex", "assets", "res"):

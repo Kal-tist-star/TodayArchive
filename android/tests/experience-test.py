@@ -120,7 +120,7 @@ with sync_playwright() as p:
   req=calls(pg,'requestAi')[-1]
   assert req['messages'][-1]['content']=='请保留这条最新消息'
   assert pg.evaluate('()=>JSON.stringify(chatContext()).length')<=40000
-  assert '已确认记忆79' in req['messages'][0]['content']
+  assert '已确认记忆79' not in req['messages'][0]['content'] # unrelated memories must not leak into context
   pg.evaluate("(id)=>window.receiveNativeAi(id,'已收到','')",req['id'])
   # Explicit diary preview and separate payload.
   nav(pg,'home');click(pg,'[data-go=draft]');fill(pg,'#diaryBody','模拟日记只为验收')

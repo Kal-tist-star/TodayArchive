@@ -29,7 +29,7 @@
 | 平台 | 当前状态 | 获取方式 |
 |:---|:---|:---|
 | 鸿蒙（OpenHarmony） | API 20 原生开发版；HAP 需配置签名 | [HAP 开发包（Releases）](https://github.com/Kal-tist-star/TodayArchive/releases) · [下载完整源码 ZIP](https://github.com/Kal-tist-star/TodayArchive/archive/refs/heads/main.zip) · [构建与签名说明](BUILD-DEV-ECO.md) |
-| Android（安卓） | **1.0.1-beta 测试版**；采用固定发行签名 | [Android 测试版下载（Releases）](https://github.com/Kal-tist-star/TodayArchive/releases) · [Android 源码与构建说明](android/README.md) |
+| Android（安卓） | **1.1.0-beta 测试版**；采用固定发行签名 | [Android 测试版下载（Releases）](https://github.com/Kal-tist-star/TodayArchive/releases) · [Android 源码与构建说明](android/README.md) |
 
 > Android beta 的新增原生功能尚待真机验收。此前 alpha 使用不同测试签名，不能直接覆盖，新版固定发行签名；不要为升级卸载旧版或清除数据。
 >
@@ -91,7 +91,7 @@
 <sub>Android 版宿主浏览器实测截图，非安卓真机截图。</sub>
 </div>
 
-Android 版保留录入日记、任务与 XP、搜索/日历/收藏、时节切换和角色互动，采用独立加密本机状态实现。新版增加草稿恢复、星璃对话体验、可迁移的密码加密备份与专注完成通知；独立私密 PIN 和系统桌面卡片尚未提供。详情见 [Android 版本说明](android/README.md)。
+Android 版保留录入日记、任务与 XP、搜索/日历/收藏、时节切换和角色互动，采用独立加密本机状态实现。Android 1.1.0 新增候选记忆与来源、相关召回、成长式人格、模拟心情及可选本地约定提醒；保留草稿恢复、密码加密备份与专注通知。鸿蒙仍为先前版本，尚未移植星璃 1.1.0；独立私密 PIN 和系统桌面卡片尚未提供。详情见 [Android 版本说明](android/README.md)。
 
 ## 星璃 AI：可选，且由用户控制
 

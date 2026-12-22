@@ -103,3 +103,16 @@ button,input,textarea,select{font-size:16px}
 #modal .two{grid-template-columns:1fr 1.3fr;gap:8px}
 #modal .two button{font-size:14px;min-height:46px;padding:8px}
 @media(max-width:350px){#modal{padding:12px;max-width:calc(100vw - 24px)}#modal .consent-head h2{font-size:20px}#modal .consent-data{padding:9px}}
+
+/* Xingli 1.1: keep old home and separate chat; only change the direction of speech tail */
+.hero .bubble-entry{overflow:visible;max-width:61%;top:22%}
+.hero .bubble-entry:after{content:"";display:block;width:14px;height:14px;position:absolute;right:-9px;top:calc(50% - 7px);background:#fff1d8;transform:rotate(-45deg);border-right:2px solid #a47e49;border-bottom:2px solid #a47e49;border-radius:0 0 2px 0}
+.xingli-status{display:flex;align-items:center;gap:9px;padding:8px 10px;margin:-3px -4px 12px;border-bottom:1px solid #dcc6a1;background:#f7edda;color:#775f43;font-size:12px}
+.xingli-dot{display:inline-block;width:8px;height:8px;background:#7e905e;border-radius:50%;flex-shrink:0}
+.xingli-sticker{display:flex;gap:8px;align-items:center;margin:-5px 0 13px 44px}
+.xingli-sticker .poke-sprite{width:74px;height:74px;flex:none}
+.xingli-timeline{border-left:2px solid #ccb58a;margin-left:4px;padding-left:12px;margin-bottom:12px}
+.xingli-memory-text{line-height:1.65;font-size:15px;overflow-wrap:anywhere}
+.xingli-life-scene{margin:10px 0 14px}
+.xingli-life-bubble{position:absolute;left:9px;top:19%;max-width:57%;z-index:4;background:#fff1d8;border:2px solid #aa8654;border-radius:24px;padding:9px 12px;font-size:13px}
+.xingli-life-bubble:after{content:"";position:absolute;right:-8px;top:calc(50% - 6px);width:12px;height:12px;background:#fff1d8;transform:rotate(-45deg);border-right:2px solid #aa8654;border-bottom:2px solid #aa8654}
