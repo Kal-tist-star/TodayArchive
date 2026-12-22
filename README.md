@@ -29,7 +29,7 @@
 | 平台 | 当前状态 | 获取方式 |
 |:---|:---|:---|
 | 鸿蒙（OpenHarmony） | API 20 · **3.1.0 源码候选版**；旧版 HAP 需配置签名 | [HAP 开发包（Releases）](https://github.com/Kal-tist-star/TodayArchive/releases) · [下载完整源码 ZIP](https://github.com/Kal-tist-star/TodayArchive/archive/refs/heads/main.zip) · [构建与签名说明](BUILD-DEV-ECO.md) |
-| Android（安卓） | **1.1.1-beta 测试版**；采用固定发行签名 | [Android 测试版下载（Releases）](https://github.com/Kal-tist-star/TodayArchive/releases) · [Android 源码与构建说明](android/README.md) |
+| Android（安卓） | **1.2.0-beta 源码（3.1 体验）**；原固定签名机制保留，发布包暂为 1.1.1 | [Android 测试版下载（Releases）](https://github.com/Kal-tist-star/TodayArchive/releases) · [Android 源码与构建说明](android/README.md) |
 
 > Android beta 的新增原生功能尚待真机验收。此前 alpha 使用不同测试签名，不能直接覆盖，新版固定发行签名；不要为升级卸载旧版或清除数据。
 >
@@ -46,7 +46,7 @@
 
 [**阅读新版说明书**](docs/USER-MANUAL-3.1.md) · [**下载离线交互预览（HTML）**](https://raw.githubusercontent.com/Kal-tist-star/TodayArchive/main/docs/showcase/preview-3.1.html)（保存为 HTML，双击打开；只使用模拟数据。）
 
-> 3.1 鸿蒙源码候选版已经更新，42 项宿主逻辑与源码检查通过，交互预览逻辑通过。新 ArkUI/HAP 编译、真实设备、真实模型服务未核实；Releases 中已有 HAP 与 Android APK **未更新为 3.1**。预览的界面及部分行为与实际原生候选版有差异，说明书列出验收范围。
+> 3.1 鸿蒙源码候选版已经更新，42 项宿主逻辑与源码检查通过，交互预览逻辑通过。新 ArkUI/HAP 编译、真实设备、真实模型服务未核实；安卓 1.2.0-beta 源码同步，已通过核心与 DOM 状态测试，尚未完成签名 APK 构建；现有发布工作流仍需更新版本文件名后才能打包。Releases 中的已有安装包仍为旧版。预览的界面及部分行为与实际原生候选版有差异，说明书列出验收范围。
 
 ## 功能展示
 
@@ -101,6 +101,9 @@
 清晨、午后、黄昏、夜晚采用四张原始场景插画。时节则在原画上叠加匹配的色调和装饰，并同步显示于小屋。切换不需要重建页面，原型中已验证滚动位置保持；原生代码保留原始戳戳表情规则，详见 [全页面复刻说明](UI-REPLICA.md)。
 
 ### Android 测试版
+
+**1.2.0-beta（3.1 体验同步）**：底部四入口、首页速记、保留戳戳、编辑器实时计数、独立可恢复的聊天整理草稿（仅明确保存才归档，按消息 ID 去重）。保留 Android 1.1.1 的原有连续性、加密备份及固定签名流程。Android 字数上限沿用原生数据格式，详见 [安卓说明](android/README.md)。
+
 <div align="center">
 <img src="docs/showcase/android-home.webp" width="260" alt="Android 版本界面在 Chromium 宿主测试中运行，初雪夜晚小屋和戳戳表情"><br>
 <sub>Android 版宿主浏览器实测截图，非安卓真机截图。</sub>
@@ -183,7 +186,7 @@ TodayArchive/
 
 ## 验证与进度
 
-**当前 3.1 候选源码：42/42 宿主检查通过；新 HAP 未编译，真机未经核实。**
+**当前 3.1：鸿蒙 42/42 宿主检查通过；安卓三组核心/DOM 状态测试通过，新增真实浏览器测试待 CI；新安装包未构建，真机未经核实。**
 
 | 类别 | 2026-12-22 历史版本验证结果 |
 |:---|:---|

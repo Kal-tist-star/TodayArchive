@@ -36,9 +36,9 @@ while IFS= read -r -d '' src; do CLASS_FILES+=("$src"); done < <(find "$STAGE/cl
 "$BT/d8" --min-api 24 --lib "$PLATFORM" --output "$STAGE/dex" "${CLASS_FILES[@]}"
 (cd "$STAGE/dex"; zip -q -0 "$STAGE/base.apk" classes*.dex)
 "$BT/zipalign" -f -p 4 "$STAGE/base.apk" "$STAGE/aligned.apk"
-OUT="$HERE/build/TodayArchive-Android-1.1.1-beta-test.apk"
+OUT="$HERE/build/TodayArchive-Android-1.2.0-beta-test.apk"
 if [[ -n "${ARCHIVE_SIGNING_KEYSTORE:-}" ]]; then
- OUT="$HERE/build/TodayArchive-Android-1.1.1-beta.apk"
+ OUT="$HERE/build/TodayArchive-Android-1.2.0-beta.apk"
 fi
 if [[ "${ARCHIVE_REQUIRE_RELEASE_SIGNING:-0}" == 1 && -z "${ARCHIVE_SIGNING_KEYSTORE:-}" ]]; then
  echo "Public release requires stable owner signing." >&2; exit 2

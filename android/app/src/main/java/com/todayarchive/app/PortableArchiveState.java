@@ -26,6 +26,14 @@ final class PortableArchiveState {
         for(int i=0;i<letters.length();i++){JSONObject l=letters.getJSONObject(i);text(l,"date",10);text(l,"text",20000);bool(l,"opened");}
         array(s,"badgesEarned",100);
         if(s.has("draft")&&!s.isNull("draft"))record(s.getJSONObject("draft"),false,false);
+        // 3.1 chat-derived drafts are independent from normal drafts and keep only
+        // local user-message IDs. Older backups need not contain these fields.
+        if(s.has("chatDraft")&&!s.isNull("chatDraft")){
+            JSONObject d=s.getJSONObject("chatDraft");record(d,false,false);
+            stringIds(d,"sourceIds",6);if(d.has("partial"))bool(d,"partial");
+        }
+        if(s.has("archivedChatIds")&&!s.isNull("archivedChatIds"))stringIds(s,"archivedChatIds",600);
+
         if(s.has("editDrafts")&&!s.isNull("editDrafts")){
             JSONObject drafts=s.getJSONObject("editDrafts");if(drafts.length()>500)throw invalid();
             java.util.Iterator<String> keys=drafts.keys();while(keys.hasNext()){String k=keys.next(); if(!k.matches("[0-9]{1,16}"))throw invalid();JSONObject d=drafts.getJSONObject(k);record(d,false,false);}
@@ -74,6 +82,10 @@ final class PortableArchiveState {
             int offset=data.indexOf(',')+1;if(offset>=data.length())throw invalid();
             for(int n=offset;n<data.length();n++){char c=data.charAt(n);if(!((c>='A'&&c<='Z')||(c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='+'||c=='/'||c=='='))throw invalid();}
         }
+    }
+    private static void stringIds(JSONObject s,String field,int max)throws Exception{
+        JSONArray a=array(s,field,max);
+        for(int i=0;i<a.length();i++)if(!(a.get(i) instanceof String)||!a.getString(i).matches("[a-zA-Z0-9_-]{1,60}"))throw invalid();
     }
     private static JSONArray array(JSONObject s,String field,int max)throws Exception{JSONArray a=s.getJSONArray(field);if(a.length()>max)throw invalid();return a;}
     private static String text(JSONObject s,String field,int max)throws Exception{Object o=s.opt(field);if(!(o instanceof String)||((String)o).length()>max)throw invalid();return (String)o;}

@@ -116,3 +116,34 @@ button,input,textarea,select{font-size:16px}
 .xingli-life-scene{margin:10px 0 14px}
 .xingli-life-bubble{position:absolute;left:9px;top:19%;max-width:57%;z-index:4;background:#fff1d8;border:2px solid #aa8654;border-radius:24px;padding:9px 12px;font-size:13px}
 .xingli-life-bubble:after{content:"";position:absolute;right:-8px;top:calc(50% - 6px);width:12px;height:12px;background:#fff1d8;transform:rotate(-45deg);border-right:2px solid #aa8654;border-bottom:2px solid #aa8654}
+
+/* 3.1 archive-first UX. Keep the original watercolor assets and native shell. */
+.home-content{display:flex;flex-direction:column;gap:12px;padding:12px 14px 18px}
+.home-content>.card{margin:0;padding:12px 14px}
+.quick31-row{display:flex;align-items:flex-start;gap:8px;margin-top:10px}
+.quick31-row .grow{min-width:0}
+.quick31-row input{width:100%;min-height:44px}
+.quick31-row .primary{min-height:44px;white-space:nowrap;padding:10px 14px;flex-shrink:0}
+.quick31>.row:last-child{gap:6px}
+.quick31 .quiet{white-space:nowrap}
+.tasks31 .taskrow{min-height:49px}
+.hero.season-stage{margin-bottom:0}
+.nav-btn .nav-avatar{width:29px;height:29px;border-radius:50%;border:1px solid #c0a779;margin-bottom:1px}
+.char-count{display:block;text-align:right;font-size:12px;line-height:17px;color:var(--muted);margin:3px 1px 0;min-width:0;font-variant-numeric:tabular-nums}
+.char-count.at-limit{color:#a05643;font-weight:600}
+#diaryBody{--rule-step:30px;--rule-offset:27px;line-height:var(--rule-step);min-height:180px;padding:9px 12px;background-image:linear-gradient(to bottom,transparent var(--rule-offset),#d8c4a16b calc(var(--rule-offset) + 1px),transparent calc(var(--rule-offset) + 2px)),linear-gradient(var(--white),var(--white));background-size:100% var(--rule-step),100% 100%;background-origin:content-box,padding-box;background-attachment:local}
+.composer-text{min-width:0}
+.composer-text input{width:100%;min-width:0}
+.composer-text .char-count{padding-right:7px;font-size:11px}
+.chat-draft-entry{margin:12px 0 6px;padding:9px 0;gap:7px}
+.chat-draft-entry .muted{flex:1;line-height:1.4}
+.chat-draft-entry button{white-space:nowrap;flex:none}
+.chat-draft-offer{margin-top:12px}
+.chat-draft-offer .row{gap:8px}
+.chat-draft-offer .grow{min-width:0;font-size:13px}
+@media(max-width:350px){.quick31-row .primary{padding:10px 7px}.chat-draft-entry button{font-size:12px}}
+.archives31 .row>img{width:54px;height:54px;object-fit:contain}
+.archive-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:9px 0 14px}
+.archive-counts>div{background:#f2e5c9;border-radius:9px;padding:7px 4px;text-align:center}
+.archive-counts b{display:block;font-size:22px;font-weight:600;color:var(--olive)}
+.archive-counts span{font-size:12px;color:var(--muted)}

@@ -69,7 +69,7 @@ with sync_playwright() as p:
   assert pg.locator('#diaryBody').input_value()=='未提交的编辑内容','editing draft lost'
   click(pg,'[data-act=saveRec]')
   assert '未提交的编辑内容' in text(pg,'#view')
-  nav(pg,'home');click(pg,'[data-go=weekly]')
+  nav(pg,'profile');click(pg,'[data-go=weekly]')
   assert '这一周的小事' in text(pg,'#view')
   nav(pg,'home');click(pg,'[data-go=chat]')
   chat(pg,'我今天不开心')
