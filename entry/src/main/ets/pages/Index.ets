@@ -2636,21 +2636,103 @@ struct Index {
       .shadow({ radius: 2, color: '#22AD7F4C', offsetX: 1, offsetY: 2 })
   }
 
+  private archiveMonthCount(): number {
+    const month: string = this.today.slice(0, 7)
+    return this.book.diaries.filter((entry: Diary): boolean => entry.date.slice(0, 7) === month).length
+  }
+
+  @Builder
+  ArchiveCount(value: string, title: string) {
+    Column({ space: 2 }) {
+      Text(value).fontSize(23).fontWeight(FontWeight.Bold).fontColor(this.green).maxLines(1)
+      Text(title).fontSize(11).fontColor(this.muted).maxLines(1)
+    }.layoutWeight(1).alignItems(HorizontalAlign.Center).padding({ top: 8, bottom: 8 })
+  }
+
+  @Builder
+  ArchiveShortcut(label: string, icon: string, onTap: () => void) {
+    Button() {
+      Column({ space: 3 }) {
+        Image($rawfile('replica/archive/' + icon + '.svg')).width(25).height(23).objectFit(ImageFit.Contain)
+        Text(label).fontSize(12).fontColor(this.ink).fontWeight(FontWeight.Medium).maxLines(1)
+      }.width('100%').height('100%').justifyContent(FlexAlign.Center)
+    }.layoutWeight(1).height(58).padding(0).backgroundColor('#fff7e5')
+      .border({ width: 1, color: '#e2ceb0' }).borderRadius(10).accessibilityText(label).onClick(onTap)
+  }
+
+  @Builder
+  ArchiveUtility(label: string, description: string, icon: string, onTap: () => void) {
+    Button() {
+      Row({ space: 7 }) {
+        Image($rawfile('icons/' + icon + '.png')).width(28).height(26).objectFit(ImageFit.Contain).blendMode(BlendMode.MULTIPLY)
+        Column({ space: 3 }) {
+          Text(label).fontSize(12).fontWeight(FontWeight.Bold).fontColor(this.ink).width('100%').maxLines(1)
+          Text(description).fontSize(10).fontColor(this.muted).width('100%').maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+        }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+        Text('›').fontSize(16).fontColor(this.muted)
+      }.width('100%').height('100%').padding({ left: 8, right: 8 })
+    }.layoutWeight(1).height(53).padding(0).backgroundColor('#f1e4cc')
+      .border({ width: 1, color: '#e0ccaa' }).borderRadius(10).accessibilityText(label).onClick(onTap)
+  }
+
+  @Builder
+  ArchiveWelcome() {
+    Column({ space: 9 }) {
+      Row({ space: 12 }) {
+        Column({ space: 5 }) {
+          Text('时光档案馆').fontSize(11).letterSpacing(1).fontWeight(FontWeight.Bold).fontColor('#9b7748').width('100%')
+          Text('我的回忆').fontSize(25).fontFamily(this.serif).fontColor(this.ink).width('100%')
+          Text('把今天收进书页里。').fontSize(13).fontColor(this.muted).width('100%')
+        }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+        Image($rawfile('replica/books-soft.png')).width(76).height(53).objectFit(ImageFit.Contain)
+      }.width('100%').alignItems(VerticalAlign.Center)
+      Row() {
+        this.ArchiveCount(this.book.diaries.length.toString(), '公开档案')
+        Column().width(1).height(28).backgroundColor('#ddcdb0')
+        this.ArchiveCount(this.archiveMonthCount().toString(), '本月存档')
+        Column().width(1).height(28).backgroundColor('#ddcdb0')
+        this.ArchiveCount(this.favoriteEntries().length.toString(), '重要回忆')
+      }.width('100%').backgroundColor('#f7ebd2').borderRadius(9)
+      Button('＋ 新建档案').fontSize(15).fontWeight(FontWeight.Medium).fontColor('#fff9eb')
+        .width('100%').height(42).backgroundColor(this.green).borderRadius(9)
+        .enabled(this.ready && !this.working).onClick(() => { this.edit() })
+    }.width('100%').padding(14).backgroundColor('#fff5df')
+      .border({ width: 1, color: '#d9bf91' }).borderRadius(13)
+      .shadow({ radius: 2, color: '#20A77E48', offsetX: 1, offsetY: 2 })
+  }
+
+  @Builder
+  ArchiveEmpty() {
+    Column({ space: 6 }) {
+      Row() {
+        Image($rawfile('replica/books-soft.png')).width(35).height(26).objectFit(ImageFit.Contain).opacity(0.74)
+        Blank()
+        Text('第 01 页').fontSize(11).fontColor('#a38459').backgroundColor('#f6e8c7')
+          .borderRadius(5).padding({ left: 8, right: 8, top: 4, bottom: 4 })
+      }.width('100%').alignItems(VerticalAlign.Center)
+      Image($rawfile('xingli-tea.png')).width(106).height(106).objectFit(ImageFit.Contain)
+      Text(this.hasDraft ? '有一页还没写完' : '还没有留下第一篇回忆')
+        .fontSize(19).fontFamily(this.serif).fontColor(this.ink).textAlign(TextAlign.Center).width('100%')
+      Text(this.hasDraft ? '接着写吧，我替你守着这页。' : '今天不必特别，值得记住的小事就好。')
+        .fontSize(13).lineHeight(20).fontColor(this.muted).textAlign(TextAlign.Center).width('100%')
+      Button(this.hasDraft ? '继续草稿' : '写下第一篇').fontSize(13).fontWeight(FontWeight.Medium)
+        .fontColor(this.green).backgroundColor('#f9efda').height(36).border({ width: 1, color: '#b8bd96' })
+        .borderRadius(18).padding({ left: 20, right: 20 }).margin({ top: 3 })
+        .enabled(this.ready && !this.working).onClick(() => {
+          if (this.hasDraft) { this.openShelf(4) } else { this.edit() }
+        })
+    }.width('100%').alignItems(HorizontalAlign.Center).padding({ left: 14, right: 14, top: 10, bottom: 16 })
+      .backgroundColor('#fff9eb').border({ width: 1, color: '#dfcca8' }).borderRadius(13)
+  }
+
   @Builder
   Records() {
-    Column() {
-
-      Row() {
-        Text('我的回忆').fontSize(23).fontFamily(this.serif).fontColor(this.ink).layoutWeight(1)
-        Button('＋ 新建').fbtn().backgroundColor(this.green).fontColor('#fff9eb').enabled(this.ready && !this.working).onClick(() => { this.edit() })
-      }.width('100%').margin({ bottom: 12 })
-      Row({ space: 6 }) {
-        Button(this.hasDraft ? '继续草稿' : '草稿与回收站').fbtn().onClick(() => { this.openShelf(4) })
-        Button('往日回忆').fbtn().onClick(() => { this.openShelf(3) })
-      }.margin({ bottom: 8 })
-      Row({ space: 6 }) {
-        Button('日历').fbtn().onClick((): void => { this.message = ''; this.view = 6 })
-        Button('筛选').fbtn().onClick((): void => {
+    Column({ space: 12 }) {
+      this.ArchiveWelcome()
+      Row({ space: 8 }) {
+        this.ArchiveShortcut('日历', 'calendar', () => { this.message = ''; this.view = 6 })
+        this.ArchiveShortcut('筛选', 'filter', () => {
           this.query = ''
           this.filterMood = ''
           this.filterDate = ''
@@ -2658,14 +2740,29 @@ struct Index {
           this.searchFromCalendar = false
           this.view = 13
         })
-        Button('重要回忆').fbtn().onClick((): void => { this.message = ''; this.view = 12 })
-
+        this.ArchiveShortcut('重要回忆', 'favorite', () => { this.message = ''; this.view = 12 })
       }.width('100%')
-      ForEach(this.book.privateEntries, (entry: PrivateEntry): void => { this.LockedCard(entry) },
-        (entry: PrivateEntry): string => entry.id)
-      this.GroupedRecords(this.publicEntries())
+      Row({ space: 8 }) {
+        this.ArchiveUtility(this.hasDraft ? '继续草稿' : '草稿与回收站',
+          this.hasDraft ? '接着上次写' : '整理未完书页', 'save', () => { this.openShelf(4) })
+        this.ArchiveUtility('往日回忆', '翻一翻旧时光', 'books', () => { this.openShelf(3) })
+      }.width('100%')
+      Row({ space: 6 }) {
+        Column().width(7).height(7).backgroundColor('#a98452').borderRadius(4)
+        Text('记下的日子').fontSize(19).fontFamily(this.serif).fontColor(this.ink).layoutWeight(1)
+        Text(this.publicEntries().length.toString() + ' 篇公开档案').fontSize(11).fontColor(this.muted)
+      }.width('100%').alignItems(VerticalAlign.Center).margin({ top: 2 })
       if (this.publicEntries().length + this.book.privateEntries.length === 0) {
-        this.Box('没有找到档案', '试试新建记录，或换一个筛选条件。')
+        this.ArchiveEmpty()
+      } else {
+        Column() {
+          ForEach(this.book.privateEntries, (entry: PrivateEntry): void => { this.LockedCard(entry) },
+            (entry: PrivateEntry): string => entry.id)
+          this.GroupedRecords(this.publicEntries())
+          if (this.publicEntries().length === 0) {
+            this.Box('暂无公开档案', '私密档案仍按原方式解锁；也可以新建一篇公开回忆。')
+          }
+        }.width('100%')
       }
     }.width('100%')
   }

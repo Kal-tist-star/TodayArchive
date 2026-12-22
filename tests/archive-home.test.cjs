@@ -1,0 +1,45 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const root=path.join(__dirname,'../entry/src/main')
+const s=fs.readFileSync(path.join(root,'ets/pages/Index.ets'),'utf8')
+const part=(a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)+a.length))
+test('archive home has welcome counts, native actions and separate empty card',()=>{
+  const records=part('  Records() {','  Favorites() {')
+  assert.match(records,/this\.ArchiveWelcome\(\)/)
+  assert.match(records,/this\.ArchiveEmpty\(\)/)
+  assert.match(records,/this\.ArchiveShortcut\('日历'[\s\S]*this\.view = 6/)
+  assert.match(records,/this\.ArchiveShortcut\('筛选'[\s\S]*this\.query = ''[\s\S]*this\.filterMood = ''[\s\S]*this\.filterDate = ''[\s\S]*this\.searchFromCalendar = false[\s\S]*this\.view = 13/)
+  assert.match(records,/this\.ArchiveShortcut\('重要回忆'[\s\S]*this\.view = 12/)
+  assert.match(records,/this\.ArchiveUtility\(this\.hasDraft[\s\S]*this\.openShelf\(4\)/)
+  assert.match(records,/this\.ArchiveUtility\('往日回忆'[\s\S]*this\.openShelf\(3\)/)
+})
+test('archive empty state preserves private and public data routes; does not hide locked cards',()=>{
+  const records=part('  Records() {','  Favorites() {')
+  assert.match(records,/this\.publicEntries\(\)\.length \+ this\.book\.privateEntries\.length === 0/)
+  assert.match(records,/else\s*\{[\s\S]*ForEach\(this\.book\.privateEntries[\s\S]*this\.LockedCard\(entry\)/)
+  assert.match(records,/this\.GroupedRecords\(this\.publicEntries\(\)\)/)
+  const welcome=part('  ArchiveWelcome() {','  ArchiveEmpty() {')
+  assert.match(welcome,/this\.book\.diaries\.length/)
+  assert.match(welcome,/this\.archiveMonthCount\(\)/)
+  assert.match(welcome,/this\.favoriteEntries\(\)/)
+  assert.doesNotMatch(welcome,/privateEntries|decodePrivate|readImage/)
+  const month=part('  private archiveMonthCount()','  ArchiveCount(')
+  assert.match(month,/this\.book\.diaries\.filter/)
+  assert.doesNotMatch(month,/privateEntries|decodePrivate/)
+})
+test('archive new and resume share existing draft guard; illustration assets present',()=>{
+  const welcome=part('  ArchiveWelcome() {','  ArchiveEmpty() {')
+  const empty=part('  ArchiveEmpty() {','  Records() {')
+  for(const x of [welcome,empty]){
+    assert.match(x,/\.enabled\(this\.ready && !this\.working\)/)
+    assert.match(x,/this\.edit\(\)/)
+  }
+  assert.match(empty,/this\.hasDraft \? '继续草稿' : '写下第一篇'/)
+  assert.match(empty,/if \(this\.hasDraft\) \{ this\.openShelf\(4\) \} else \{ this\.edit\(\) \}/)
+  for(const p of ['xingli-tea.png','replica/books-soft.png','replica/archive/calendar.svg','replica/archive/filter.svg','replica/archive/favorite.svg','icons/save.png','icons/books.png']){
+    assert.ok(fs.existsSync(path.join(root,'resources/rawfile',p)),p)
+  }
+})
