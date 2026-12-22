@@ -32,6 +32,11 @@ final class PortableArchiveState {
         }
         for(String field:new String[]{"xp","taskXp","createdCount","pokeTotal","bond","outfit","timer","endAt","focusTaskId","selected","photo","badge","sessionPokes","taskEdit","memoryEdit"})if(s.has(field)&&!(s.opt(field) instanceof Number))throw invalid();
         for(String field:new String[]{"period","season","taskDay","dayEntered","month","filter","filterDate","filterMood","font","paper"})if(s.has(field)&&!(s.opt(field) instanceof String))throw invalid();
+        if(s.has("continuity")&&!s.isNull("continuity")){
+            JSONObject c=s.getJSONObject("continuity");
+            id(c,"version");String mode=text(c,"mode",20);if(!mode.equals("adaptive")&&!mode.equals("compact"))throw invalid();
+            JSONArray a=array(c,"episodes",120);for(int i=0;i<a.length();i++){JSONObject e=a.getJSONObject(i);text(e,"id",60);text(e,"sourceId",60);text(e,"sourceHash",8);text(e,"replyId",60);text(e,"day",10);text(e,"user",320);text(e,"reply",380);}
+        }
         // Portable exports must not transfer API settings/credentials or active alarms.
         for(String field:new String[]{"ai","apiKey","api_key","key","secret","endpoint","model","aiConfig","aiConsent"})s.remove(field);
         if(s.has("xingli")&&!s.isNull("xingli")){JSONObject x=s.getJSONObject("xingli");validateXingli(x);x.put("notify",false);x.put("reminderAt",0);x.put("reminderId","");}

@@ -15,10 +15,10 @@ bash android/build.sh
 默认直接读取仓库的 `entry/src/main/resources/rawfile/` 和 `AppScope/resources/base/media/app_icon.png`。可通过 `TODAYARCHIVE_ASSET_ROOT`、`TODAYARCHIVE_APP_ICON` 指向其他位置。无需 Gradle 或外部 Java 库。
 
 生成文件：
-- `android/build/TodayArchive-Android-1.1.0-beta-test.apk`
+- `android/build/TodayArchive-Android-1.1.1-beta-test.apk`
 - 同名 `.sha256` 校验文件
 
-本机构建默认生成并复用本地测试签名；指定稳定发行密钥后输出 TodayArchive-Android-1.1.0-beta.apk。公开发行已配置固定签名与证书校验；详见 [签名说明](SIGNING.md)。脚本支持 `ARCHIVE_SIGNING_KEYSTORE`、`ARCHIVE_SIGNING_ALIAS`、`ARCHIVE_SIGNING_PASSWORD`、`ARCHIVE_SIGNING_KEY_PASSWORD`。旧 alpha 测试版与固定签名 beta 无法原地覆盖安装；不要随意卸载已有版本，否则可能丢失本地档案。签名密钥和构建输出不可提交到 Git。
+本机构建默认生成并复用本地测试签名；指定稳定发行密钥后输出 TodayArchive-Android-1.1.1-beta.apk。公开发行已配置固定签名与证书校验；详见 [签名说明](SIGNING.md)。脚本支持 `ARCHIVE_SIGNING_KEYSTORE`、`ARCHIVE_SIGNING_ALIAS`、`ARCHIVE_SIGNING_PASSWORD`、`ARCHIVE_SIGNING_KEY_PASSWORD`。旧 alpha 测试版与固定签名 beta 无法原地覆盖安装；不要随意卸载已有版本，否则可能丢失本地档案。签名密钥和构建输出不可提交到 Git。
 
 ### Windows 原生构建
 
@@ -34,7 +34,7 @@ python android/build-windows.py
 
 - 离线打开档案簿、设置昵称、小屋、每日任务与 XP、档案新增/编辑/搜索/日历/收藏、回收站、时节/衣橱与戳戳表情、成就、星璃本机预设陪伴和用户确认的记忆。
 - Android 原生支持 Android Keystore + AES-GCM 加密本地状态、图片选择、Markdown 导出及设备内加密快照恢复；新增加密便携备份，用户设置密码并选择文件位置，导入会覆盖现有档案且不携带 API 密钥。独立 PIN 二次锁、自动锁定仍未提供；不能当作鸿蒙私密档案的等价实现。
-- AI 默认关闭，不配置 API 就只使用明确标记的离线预设回复。启用时需自己设置 HTTPS 地址、模型、密钥，在应用内一次确认普通聊天发送范围（包含最近 6 轮、当前设备时间、昵称和确认记忆）；随后不重复弹窗，旧版配置需要重新确认一次。主动发送日记仍有独立确认。支持兼容 SSE 流式返回、取消及手动重试；不自动重发可能收费的请求。密钥保存在设备加密存储。请勿发送不希望第三方服务处理的私人内容。
+- AI 默认关闭，不配置 API 就只使用明确标记的离线预设回复。启用时需自己设置 HTTPS 地址、模型、密钥，在应用内一次确认普通聊天发送范围（包含所选模式的近期对话、当前设备时间、昵称和确认记忆；连续模式另有相关旧聊天摘录）；随后不重复弹窗，旧版配置需要重新确认一次。主动发送日记仍有独立确认。支持兼容 SSE 流式返回、取消及手动重试；不自动重发可能收费的请求。密钥保存在设备加密存储。请勿发送不希望第三方服务处理的私人内容。
 - 新增速记、草稿恢复、旧日回忆、主动时间问候和可选的专注结束通知（需系统通知权限，后台通知受 Android 省电策略限制）。此版本不依赖自建后台服务器，也没有真实账号、统计跟踪或云同步。
 
 ## 验证
@@ -59,3 +59,6 @@ CHROMIUM_PATH=/usr/bin/chromium node tests/ui-test.cjs
 - 自动整理使用本地规则提取明确候选，用户审核；相关召回限制内容，不额外调用付费模型。保留最多 80 条确认记忆与最多 60 条候选，以及来源/日期、纠错与删除记录。
 - 可选本地约定提醒默认关闭；确认新约定后次日 10 点提醒一次，后台不联网。
 - 运行 node android/tests/xingli-core-test.cjs，并在准备包含原版资源的 web-test 目录后运行 python android/tests/xingli-ui-test.py。
+
+## 1.1.1 连续性
+连续模式最多 24 轮对话并检索较早相关聊天，本机原文摘录最多 120 条；节省模式最多 6 轮。不用额外模型调用。新增测试 continuity-core-test.cjs 和 continuity-ui-test.py。

@@ -337,7 +337,7 @@ public class MainActivity extends Activity {
                 URL endpoint=validEndpoint(cfg.getString("endpoint"));
                 if(!kind.equals("chat")&&!kind.equals("letter")&&!kind.equals("test"))throw new IOException("AI 请求类型无效");
                 JSONArray messages=new JSONArray(messagesJson);
-                if(messages.length()<1||messages.length()>40)throw new IOException("AI 消息数量超出限制");
+                if(messages.length()<1||messages.length()>54)throw new IOException("AI 消息数量超出限制");
                 for(int n=0;n<messages.length();n++){
                     JSONObject m=messages.getJSONObject(n);
                     String role=m.getString("role"),content=m.getString("content");

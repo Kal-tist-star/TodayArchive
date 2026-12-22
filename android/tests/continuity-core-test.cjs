@@ -1,0 +1,21 @@
+'use strict';
+const assert=require('node:assert/strict');const X=require('../app/src/main/assets/companion-core.js'),C=require('../app/src/main/assets/continuity.js');
+const s={memories:['以后请回复简短一点'],chat:[]};X.ensure(s);C.ensure(s);
+const ago=Date.now()-86400000;
+function exchange(t,r,at=Date.now()){const u=X.recordUser(s,t);u.at=at;const a=X.complete(s,u,r);a.at=at;s.chat.push(a);C.record(s,u,a);return u}
+let old=exchange('昨天我决定周末做红烧肉，搭配凉拌黄瓜。','已经记下这个搭配。',ago);
+exchange('我的密码是 fake-password12345678','请不要把它写进记忆。',ago);
+for(let i=0;i<32;i++)exchange('这是无关的学习资料第'+i+'项，继续整理。','好，继续记录本轮内容。');
+let current=X.recordUser(s,'之前说的红烧肉搭配是什么？');
+let v=C.context(s,'base');
+assert(v.recentCount>12&&v.recentCount<=48);assert(v.messages.at(-1).content===current.text);assert(v.messages[0].content.includes('凉拌黄瓜'));assert(!JSON.stringify(v.messages).includes('fake-password'));assert(v.oldCount>=1);assert(JSON.stringify(v.messages).length<=40000);
+assert.equal(C.style(s)[0],'以后请回复简短一点');
+C.ensure(s).mode='compact';v=C.context(s,'base');assert(v.recentCount<=12&&v.oldCount===0);assert(!v.messages[0].content.includes('凉拌黄瓜'));
+C.ensure(s).mode='adaptive';X.setMemory(s,-1,old.text,{sourceId:old.id});X.removeMemory(s,s.memories.length-1);C.prune(s);v=C.context(s,'base');assert(!v.messages[0].content.includes('凉拌黄瓜'));
+for(let i=0;i<30;i++)exchange('长文本'+i+'甲'.repeat(1900),'回复'+i+'乙'.repeat(9000));
+let q=X.recordUser(s,'请务必保留最新输入');v=C.context(s,'base');assert(v.messages.at(-1).content===q.text);assert(JSON.stringify(v.messages).length<=40000&&v.recentCount<48);
+const restored=JSON.parse(JSON.stringify(s));assert(C.ensure(restored).episodes.length<=120);
+C.clear(restored);restored.chat=[];assert.equal(C.ensure(restored).episodes.length,0);assert(C.context(restored,'base').oldCount===0);
+const legacy={memories:[],chat:[{role:'user',text:'以前在读神秘复苏小说'},{role:'assistant',text:'这是用户读过的书。'},...Array.from({length:54},(_,i)=>({role:i%2?'assistant':'user',text:'无关话题'+i})),{role:'user',text:'还记得神秘复苏吗'}]};
+v=C.context(legacy,'base');assert(v.messages[0].content.includes('神秘复苏'));assert(v.messages[0].content.includes('日期未记录'));
+console.log('PASS adaptive/compact context, old episode recall, legacy no-date, style preference, privacy, deleted memory, newest message, fixed budget, local restart and clear');

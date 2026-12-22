@@ -43,8 +43,10 @@ jobs:
             python -m playwright install chromium --with-deps
           fi
           node android/tests/xingli-core-test.cjs
+          node android/tests/continuity-core-test.cjs
           python android/tests/experience-test.py
           python android/tests/xingli-ui-test.py
+          python android/tests/continuity-ui-test.py
       - name: Set up verified Android SDK archives
         run: |
           sdk="$RUNNER_TEMP/todayarchive-android-sdk"
@@ -65,7 +67,7 @@ jobs:
         run: |
           bash android/build.sh
           cd android/build
-          sha256sum TodayArchive-Android-1.1.0-beta-test.apk > TodayArchive-Android-1.1.0-beta-test.apk.sha256
+          sha256sum TodayArchive-Android-1.1.1-beta-test.apk > TodayArchive-Android-1.1.1-beta-test.apk.sha256
       - name: Build and verify stable release signing
         if: startsWith(github.ref, 'refs/tags/android-v')
         env:
@@ -85,13 +87,13 @@ jobs:
           unset ARCHIVE_SIGNING_KEYSTORE_B64
           bash android/build.sh
           cd android/build
-          sha256sum TodayArchive-Android-1.1.0-beta.apk > TodayArchive-Android-1.1.0-beta.apk.sha256
+          sha256sum TodayArchive-Android-1.1.1-beta.apk > TodayArchive-Android-1.1.1-beta.apk.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: TodayArchive-Android-beta
           path: |
-            android/build/TodayArchive-Android-1.1.0-beta*.apk
-            android/build/TodayArchive-Android-1.1.0-beta*.apk.sha256
+            android/build/TodayArchive-Android-1.1.1-beta*.apk
+            android/build/TodayArchive-Android-1.1.1-beta*.apk.sha256
           if-no-files-found: error
       - name: Get verified Harmony developer package
         if: startsWith(github.ref, 'refs/tags/android-v')
@@ -112,9 +114,9 @@ jobs:
           fi
           gh release create "$GITHUB_REF_NAME" \
             --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
-            --title "今日已存档 星璃 1.1.0-beta（安卓升级版）" \
+            --title "今日已存档 星璃 1.1.1-beta（长对话连续性）" \
             --notes-file android/RELEASE-NOTES.md \
-            android/build/TodayArchive-Android-1.1.0-beta.apk \
-            android/build/TodayArchive-Android-1.1.0-beta.apk.sha256 \
+            android/build/TodayArchive-Android-1.1.1-beta.apk \
+            android/build/TodayArchive-Android-1.1.1-beta.apk.sha256 \
             android/build/TodayArchive-OpenHarmony-API20-unsigned.hap \
             android/build/TodayArchive-OpenHarmony-API20-unsigned.hap.sha256
