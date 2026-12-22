@@ -72,3 +72,20 @@ export function offerTea(turns: Turn[], text: string): boolean {
   return /累|辛苦|疲惫|好冷|喝茶|想休息/.test(text) &&
     !/去世|自杀|自残|不想活/.test(text) && !turns.slice(-8).some((turn:Turn):boolean=>turn.tea===true)
 }
+
+// Local literal reconstruction: only user-authored text from recent turns,
+// no model invocation and no diary reply (that mode is not stored in turns).
+export function chatDraft(turns: Turn[]): string {
+  const items: Turn[] = turns.filter((t: Turn): boolean => t.role === 'user' && !!t.content.trim() &&
+    !/^(你好|在吗|hello|hi|嗯|好|行|行吧|谢谢)[！。!？? ]*$/i.test(t.content.trim())).slice(-6)
+  const selected: string[] = []
+  let size: number = 0
+  for (let i: number = items.length - 1; i >= 0; i--) {
+    const text: string = items[i].content.trim()
+    const total: number = size + text.length + (selected.length > 0 ? 1 : 0)
+    if (total > 1200) { break }
+    selected.unshift(text)
+    size = total
+  }
+  return selected.join('\n')
+}

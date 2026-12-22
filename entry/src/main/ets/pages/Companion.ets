@@ -2,7 +2,7 @@ import { KeyboardAvoidMode as ChatKeyboardMode } from '@ohos.arkui.UIContext'
 import { http } from '@kit.NetworkKit'
 import { preferences } from '@kit.ArkData'
 import { archiveVault } from '../privacy/ArchiveVault'
-import { offerTea, JournalChat, Turn, initialChat, requestBody, validEndpoint, readReply, greetingFor } from '../model/Companion'
+import { offerTea, chatDraft, JournalChat, Turn, initialChat, requestBody, validEndpoint, readReply, greetingFor } from '../model/Companion'
 
 @Extend(Button)
 function paperButton() {
@@ -33,6 +33,9 @@ function sheet() {
 @Component
 export struct Companion {
   leave: () => void = () => {}
+  toDraft: (body: string) => void = (_body: string) => {}
+  offline: () => void = () => {}
+  hasDraft: boolean = false
   outfit: number = 0
   diary: string = ''
   settings: boolean = false
@@ -89,7 +92,7 @@ export struct Companion {
       if (!this.active() || !Array.isArray(saved.turns) || !Array.isArray(saved.memories)) { throw new Error() }
       this.welcome = greetingFor(saved.turns.length >= 2 ? saved.turns[saved.turns.length-2].content : '',new Date().getHours())
       this.chat = saved
-      this.page = this.settings || !saved.enabled ? 1 : 0
+      this.page = this.settings ? 1 : 0
       this.endpoint = saved.endpoint
       this.model = saved.model
       this.ready = true
@@ -211,6 +214,20 @@ export struct Companion {
     }
   }
 
+  private prepareDraft(): void {
+    if (!this.active() || !this.ready || this.busy || this.diary) { return }
+    if (this.hasDraft) { this.notice = '已有未完成的草稿，请先在档案整理中处理。'; return }
+    const body: string = chatDraft(this.chat.turns)
+    if (!body) { this.notice = '还没有可以整理的聊天文字。'; return }
+    this.toDraft(body)
+  }
+
+  @Builder
+  Count(value: string, max: number) {
+    Text(value.length.toString() + ' / ' + max.toString()).fontSize(11)
+      .fontColor(value.length >= max ? '#9b4a40' : '#806f58').textAlign(TextAlign.End).width('100%')
+  }
+
   @Builder
   Label(title: string) {
     Text(title).fontSize(13).fontColor('#745338').fontWeight(FontWeight.Medium).width('100%')
@@ -236,10 +253,12 @@ export struct Companion {
       this.Label('服务地址 · OpenAI 兼容')
       TextInput({text:this.endpoint,placeholder:'https://…/chat/completions'}).paperInput().maxLength(240)
         .fontSize(13).accessibilityText('服务地址').onChange((v:string) => {this.endpoint=v})
+      this.Count(this.endpoint,240)
       this.Label('模型名称')
       TextInput({text:this.model,placeholder:'输入模型名称'}).paperInput().maxLength(100)
         .accessibilityText('模型名称').onChange((v:string) => {this.model=v})
-      this.Label('API Key')
+      this.Count(this.model,100)
+      this.Label('API Key（最多 512 字符）')
       TextInput({text:this.token,placeholder:this.chat.key?'已保存，留空沿用':'请输入你的密钥'}).paperInput()
         .type(InputType.Password).maxLength(512).accessibilityText('API 密钥').onChange((v:string) => {this.token=v})
       Button('保存并启用').paperButton().mainAction().width('100%').margin({top:8})
@@ -294,6 +313,7 @@ export struct Companion {
       if (this.adding || this.editing>=0) {
         TextInput({text:this.memory,placeholder:'比如，我喜欢在雨天读书'}).paperInput().maxLength(120)
           .accessibilityText('记忆内容').onChange((v:string) => {this.memory=v})
+        this.Count(this.memory,120)
         Row({space:8}) {
           Button('取消').paperButton().onClick(()=>{this.editing=-1;this.memory='';this.adding=false})
           Button(this.editing<0?'记住这件事':'保存修改').paperButton().mainAction().layoutWeight(1)
@@ -341,6 +361,7 @@ export struct Companion {
         Text('还没开启 AI 陪伴').fontFamily('ArchiveHand').fontSize(22).fontColor('#513923')
         Text('配置完成后就能和星璃通信了。\n原来的离线对话随时可用。').textAlign(TextAlign.Center).fontSize(14).lineHeight(23).fontColor('#725136')
         Button('前往设置').paperButton().mainAction().width('100%').onClick(()=>{this.page=1})
+        Button('离线互动').paperButton().width('100%').onClick(()=>{this.offline()})
       }.sheet().alignItems(HorizontalAlign.Center)
   }
 
@@ -417,6 +438,10 @@ export struct Companion {
   @Builder
   RememberMenu(text:string) {
     Menu() {
+      MenuItem({content:'整理这一条为草稿'}).onClick(()=>{
+        if (this.hasDraft) { this.notice = '已有未完成的草稿，请先处理。'; return }
+        if (text.trim() && text.length <= 1200) { this.toDraft(text) }
+      })
       MenuItem({content:'加入记忆'}).onClick(()=>{
         this.editing=-1
         this.memory=text.slice(0,120)
@@ -452,6 +477,10 @@ export struct Companion {
 
   @Builder
   Conversation() {
+    Row({space:8}) {
+      Text('想聊天就聊天，想存下来再确认').fontSize(12).fontColor('#806f58').layoutWeight(1)
+      Button('整理这段话').paperButton().fontSize(12).onClick(()=>{this.prepareDraft()})
+    }.width('100%').padding({left:15,right:15,top:7,bottom:5})
     Scroll(this.scroll) {
       Column({space:19}) {
         if (this.chat.turns.length>this.shown) {
@@ -479,7 +508,8 @@ export struct Companion {
       Button('↑').width(39).height(39).padding(0).fontSize(26).fontColor('#fffaec').backgroundColor('#687844')
         .accessibilityText('发送').onClick(()=>{this.send('chat')})
     }.width('93%').padding({left:4,right:6,top:2,bottom:2}).backgroundColor('#fff9eb')
-      .borderRadius(28).border({width:1,color:'#d6c39d'}).margin({top:5,bottom:13})
+      .borderRadius(28).border({width:1,color:'#d6c39d'}).margin({top:5,bottom:2})
+    Row() { this.Count(this.input,1200) }.width('93%').padding({right:8,bottom:9})
   }
 
   build() {

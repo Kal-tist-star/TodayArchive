@@ -452,6 +452,9 @@ struct Index {
     this.customMood = ''
     this.changed()
   }
+  @State quickText: string = ''
+  @State editorMore: boolean = false
+  @State chatDraftNotice: boolean = false
   @State hasDraft: boolean = false
   @State backupTime: string = ''
   @State confirmTool: string = ''
@@ -950,7 +953,7 @@ struct Index {
     if (v === 19) { this.view = this.wardrobeFromProfile ? 0 : 17; this.shelf = 0; return }
     if (v === 20) { this.view = 9; return }
     if (v === 0) {
-      this.changeTab(0)
+      this.changeTab(this.tab === 2 ? 3 : 0)
       return
     }
     if (v === 1) {
@@ -1041,6 +1044,31 @@ struct Index {
     this.message = ''
   }
 
+  private openChatDraft(body: string): void {
+    if (!body.trim() || body.length > 1200 || this.working || !this.ready) { return }
+    if (this.hasDraft) { this.flash('还有未处理的草稿，请先在档案整理中处理。'); return }
+    this.closeView()
+    this.tab = 1
+    this.edit()
+    if (this.view !== 1) { return }
+    this.bodyText = body
+    this.chatDraftNotice = true
+    this.changed()
+  }
+
+  private async quickSave(): Promise<void> {
+    if (!this.quickText.trim() || this.quickText.length > 1200 || this.working || !this.ready) { return }
+    // Never replace the only durable draft slot.
+    if (this.hasDraft) { this.openShelf(4); this.flash('请先处理原来的草稿；快速记录仍保留。'); return }
+    const text: string = this.quickText
+    this.edit()
+    if (this.view !== 1) { return }
+    this.bodyText = text
+    this.changed()
+    await this.saveDraft()
+    if (this.view === 15) { this.quickText = '' }
+  }
+
   private edit(diary?: Diary): void {
     if (!this.ready || this.working) {
       return
@@ -1052,6 +1080,8 @@ struct Index {
       this.flash('请先处理上次未完成的草稿。')
       return
     }
+    this.editorMore = diary !== undefined
+    this.chatDraftNotice = false
     const d: Draft = diary === undefined ? newDraft(new Date()) : diary
     this.editingId = diary === undefined ? '' : diary.id
     this.titleText = d.title
@@ -1486,6 +1516,7 @@ struct Index {
       this.filterDate = ''
       this.filterMood = ''
       this.clearDraft()
+      if (fresh && this.bodyText === this.quickText) { this.quickText = '' }
       if (!locked && !MOODS.includes(this.moodText) && !this.moodExtra.includes(this.moodText)) {
         this.moodExtra = this.moodExtra.concat([this.moodText])
         this.remember('moods', JSON.stringify(this.moodExtra))
@@ -1624,6 +1655,7 @@ struct Index {
   }
 
   private changeTab(index: number): void {
+    if (index === 4 && this.view === 18 && this.aiSource === 0 && !this.aiDiary) { return }
     if (this.working) {
       return
     }
@@ -1634,6 +1666,7 @@ struct Index {
       return
     }
     this.closeView()
+    if (index === 4) { this.tab = 0; this.openAIChat(); return }
     this.tab = index
     if (index === 0) {
       this.showPokedFace = false
@@ -1652,6 +1685,7 @@ struct Index {
       return
     }
     if (targetTab >= 0) {
+      if (targetTab === 4) { this.tab = 0; this.openAIChat(); return }
       this.tab = targetTab
       if (targetTab === 0) {
         this.showPokedFace = false
@@ -1903,11 +1937,11 @@ struct Index {
   NavItem(label: string, icon: string, index: number) {
     Column({ space: 1 }) {
       Image($rawfile('icons/' + icon + '.png')).width(27).height(27).objectFit(ImageFit.Contain).blendMode(BlendMode.MULTIPLY)
-      Text(label).fontSize(12).fontFamily(this.serif).fontColor(this.tab === index ? '#435236' : '#67482d')
+      Text(label).fontSize(12).fontFamily(this.serif).fontColor((this.view === 18 && index === 4 || this.view !== 18 && this.tab === index) ? '#435236' : '#67482d')
     }.layoutWeight(1).height(51).justifyContent(FlexAlign.Center).padding({ top: 4, bottom: 3 })
-      .backgroundColor(this.tab === index ? '#edddb9' : Color.Transparent)
+      .backgroundColor((this.view === 18 && index === 4 || this.view !== 18 && this.tab === index) ? '#edddb9' : Color.Transparent)
       .borderRadius(7)
-      .border({ width: { bottom: this.tab === index ? 3 : 0 }, color: '#788957' })
+      .border({ width: { bottom: (this.view === 18 && index === 4 || this.view !== 18 && this.tab === index) ? 3 : 0 }, color: '#788957' })
       .onClick((): void => {
         this.changeTab(index)
       })
@@ -1980,17 +2014,7 @@ struct Index {
           .onClick(() => { this.flash('今天喝的是桂花茶，你也来一杯？') })
         Column() {}.width('29%').height('41%').position({ right: '8%', top: '20%' }).accessibilityText('长按星璃')
           .gesture(LongPressGesture().onAction(() => { this.flash('嘘，书架后面藏着我的第一封信。') }))
-        Button() {
-          Text(this.visiblePhase() === 3 ? '这么晚了，还想存点什么？' : '今天想存下什么？')
-            .fontSize(17).fontFamily(this.serif).fontColor(this.ink).textAlign(TextAlign.Center)
-            .padding({ left: 11, right: 11 }).maxLines(2)
-        }.constraintSize({ maxWidth: '68%' }).height(46).padding(0).backgroundColor('#fff1d8')
-          .border({ width: 2, color: '#a47e49' }).borderRadius(25).position({ top: heroHeight * 0.19, left: 15 })
-          .accessibilityText('和她说句话')
-          .onClick(() => { this.view = 7; this.dialogueIndex = 0; this.message = '' })
-        Button('与' + this.book.keeper + '聊天').fontSize(13).fontWeight(FontWeight.Bold).fontColor(this.ink)
-          .backgroundColor('#fff1d8').border({ width: 1, color: '#c4a06a' }).borderRadius(12).height(34)
-          .padding({ left: 10, right: 10 }).position({ left: 10, bottom: 9 }).onClick(() => { this.openAIChat() })
+
       }
       Button('戳一戳').fontSize(13).fontColor(this.ink).backgroundColor('#fcf0db')
         .border({ width: 1, color: '#ae8a5b' }).borderRadius(20).height(34)
@@ -2079,12 +2103,13 @@ struct Index {
       this.Box('星璃的旧书签', this.tier() >= 3 ? '我刚来这里的时候，书架上空空的。你写下的每一天，都是这间小屋的灯。' :
         '第一张书签是窗台那只猫叼来的。上面只写了两个字，明天。')
     }
+    Button('离线对话').fbtn().width('100%').onClick(() => { this.view = 7; this.dialogueIndex = 0 })
     Button('与星璃自由聊天 · AI').fbtn().width('100%').backgroundColor(this.green).fontColor('#fff9eb')
       .margin({ top: 14 }).onClick(() => { this.openAIChat() })
     Button('星璃衣橱 / 时节').fbtn().width('100%').margin({ top: 10 }).onClick(() => { this.wardrobeFromProfile = false; this.view = 19 })
     this.ShelfTitle('生日 · 月-日')
     Row({ space: 8 }) {
-      TextInput({ text: this.birthInput, placeholder: '例如 06-18，留空可清除' }).maxLength(5).fInput().layoutWeight(1)
+      TextInput({ text: this.birthInput, placeholder: 'MM-DD（5 位，可清除）' }).maxLength(5).fInput().layoutWeight(1)
         .onChange((v: string) => { this.birthInput = v })
       Button('记住').fbtn().onClick(() => {
         if (this.birthInput && !checkedDate('2000-' + this.birthInput)) { this.flash('请检查日期。'); return }
@@ -2160,10 +2185,11 @@ struct Index {
     Column({ space: 5 }) {
     this.ShelfTitle('写给未来的自己')
     Text('普通信件，按本机日期拆封。请勿填写敏感内容。').fontSize(12).fontColor(this.muted).width('100%')
-    TextArea({ text: this.note, placeholder: '等你读到这里的时候……' }).fArea().height(144).maxLength(1200)
+    TextArea({ text: this.note, placeholder: '等你读到这里的时候……（最多 1200 字）' }).fArea().height(144).maxLength(1200)
       .margin({ top: 10 }).onChange((v: string) => { this.note = v })
+    this.CharCount(this.note, 1200)
     Row({ space: 5 }) {
-      TextInput({ text: this.due, placeholder: 'YYYY-MM-DD' }).fInput().layoutWeight(1).maxLength(10)
+      TextInput({ text: this.due, placeholder: 'YYYY-MM-DD（10 位）' }).fInput().layoutWeight(1).maxLength(10)
         .onChange((v: string) => { this.due = v })
       Button('明天').fbtn().onClick(() => { this.due = shiftDay(this.today,1) })
       Button('30 天后').fbtn().onClick(() => { this.due = shiftDay(this.today,30) })
@@ -2206,6 +2232,7 @@ struct Index {
       } else {
         TextInput({ text: this.focusInput, placeholder: '1–120 分钟' }).type(InputType.Number).fInput().maxLength(3)
           .onChange((s: string) => { this.focusInput = s })
+        this.CharCount(this.focusInput, 3)
         Row({ space: 10 }) {
           Button('开始专注').fbtn().backgroundColor(this.green).fontColor('#fff8e9').onClick(() => { this.startFocus(false) })
           Button('休息 5 分钟').fbtn().onClick(() => { this.startFocus(true) })
@@ -2335,6 +2362,7 @@ struct Index {
     }, (key: string) => key)
     TextInput({ text: this.alarm, placeholder: '21:00' }).maxLength(5).fInput().margin({ top: 9 })
       .onChange((value: string) => { this.alarm = value })
+    this.CharCount(this.alarm, 5)
     Row({ space: 8 }) {
       Button(this.notices ? '更新时间' : '开启提醒').fbtn().enabled(!this.scheduling).onClick(() => { this.schedule() })
       Button('关闭全部').fbtn().enabled(!this.scheduling).onClick(() => { this.schedule(false) })
@@ -2364,8 +2392,30 @@ struct Index {
   @Builder
   Home() {
     Column() {
-      this.HomeXP()
       this.Hero(this.homeHeroHeight())
+      Column({ space: 7 }) {
+        Row() {
+          Text('记下此刻').fontSize(22).fontFamily(this.serif).fontColor(this.ink).layoutWeight(1)
+          Text('一句话就好').fontSize(12).fontColor(this.green)
+        }.width('100%')
+        Row({ space: 8 }) {
+          TextInput({ text: this.quickText, placeholder: '这一刻，想留住什么？' }).fInput().maxLength(1200)
+            .layoutWeight(1).onChange((v: string) => { this.quickText = v })
+          Button('存下').fbtn().backgroundColor(this.green).fontColor('#fff9eb')
+            .enabled(this.ready && !this.working && this.quickText.trim().length > 0)
+            .onClick(() => { this.quickSave() })
+        }.width('100%')
+        this.CharCount(this.quickText, 1200)
+        Row() {
+          Text('其他信息都可以之后补').fontSize(12).fontColor(this.muted).layoutWeight(1)
+          Button('写完整日记 ›').fbtn().onClick(() => { this.edit() })
+        }.width('100%')
+        if (this.hasDraft) {
+          Button('继续未完成的草稿').fbtn().width('100%').onClick(() => { this.openShelf(4) })
+        }
+      }.width('96%').padding(12).margin({ top: 9, bottom: 9 }).backgroundColor('#fff9eb')
+        .border({ width: 1, color: '#d6c39d' }).borderRadius(13)
+
       Row() {
         Column() {
           Row() {
@@ -2400,30 +2450,24 @@ struct Index {
               .onClick((): void => { this.flipTask(task.id) })
           }, (task: DailyTask): string => task.id + task.label + (task.doneOn === this.today ? '-done' : '-open'))
 
-          Button() {
-            Row() {
-              Image($rawfile('icons/save.png')).width(22).height(22).margin({ right: 7 })
-              Image($rawfile('replica/save-ink.png')).width(92).height(28).objectFit(ImageFit.Contain)
-            }.width('100%').height('100%').justifyContent(FlexAlign.Center)
-              .border({ width: 1, color: '#bec6a2' }).borderRadius(9)
-          }.width('100%').height(52).margin({ top: 8 }).padding(1).backgroundColor(this.green)
-            .border({ width: 1, color: '#5d7044' }).borderRadius(10)
-            .accessibilityText('记录此刻').enabled(this.ready && !this.working)
-            .onClick((): void => { this.edit() })
+
         }.width('100%').padding({ left: 10, right: 10, top: 8, bottom: 10 })
           .backgroundColor('#fff0d5').border({ width: 1, color: '#d4af7c' })
           .borderRadius({ topLeft: 8, topRight: 5, bottomLeft: 4, bottomRight: 9 })
           .shadow({ radius: 2, color: '#2CB7844E', offsetX: 1, offsetY: 2 })
       }.width('100%').padding({ left: 9, right: 9 }).margin({ top: -4 })
-      Row({ space: 8 }) {
-        this.ChosenPortrait(40)
-        Column({ space: 3 }) {
-          Text(this.book.keeper + ' · ' + this.bonds() + ' 好感').fontSize(12).fontColor(this.muted)
-          Text(this.greeting()).fontSize(13).fontColor(this.ink).maxLines(2)
-        }.layoutWeight(1).alignItems(HorizontalAlign.Start).onClick(() => { this.openShelf(0) })
-        Button(this.book.letters.some((l: Letter): boolean => l.due <= this.today) ? '有来信' : '信箱').fbtn()
-          .onClick(() => { this.openShelf(1) })
-      }.width('100%').padding({ left: 13, right: 13, top: 10 }).onClick(() => { this.openShelf(0) })
+      if (this.publicEntries().length > 0) {
+        Column({ space: 6 }) {
+          Row() {
+            Text('前些日子的回忆').fontSize(20).fontFamily(this.serif).fontColor(this.ink).layoutWeight(1)
+            Button('回看 ›').fbtn().onClick(() => { this.changeTab(1) })
+          }.width('100%')
+          Text(this.publicEntries()[0].title).fontSize(17).fontColor(this.ink).width('100%').maxLines(1)
+          Text(this.publicEntries()[0].body).fontSize(13).fontColor(this.muted).width('100%').maxLines(2)
+        }.width('96%').padding(12).margin({ top: 9 }).backgroundColor('#fff9eb')
+          .border({ width: 1, color: '#d6c39d' }).borderRadius(13)
+          .onClick(() => { this.changeTab(1) })
+      }
     }.width('100%')
   }
 
@@ -2456,11 +2500,13 @@ struct Index {
         Row({ space: 12 }) { this.ChosenPortrait(76); Text('我的资料').fontSize(22).fontFamily(this.serif).fontColor(this.ink) }.width('100%').margin({ bottom: 18 })
       }
       Text('我的昵称').fontSize(13).fontWeight(FontWeight.Bold).fontColor(this.ink).width('100%')
-      TextInput({ placeholder: '例如：见习记录员', text: this.nicknameText }).maxLength(18).fInput().margin({ top: 5 })
+      TextInput({ placeholder: '例如：见习记录员（最多 18 字）', text: this.nicknameText }).maxLength(18).fInput().margin({ top: 5 })
         .onChange((value: string): void => { this.nicknameText = value })
+      this.CharCount(this.nicknameText, 18)
       Text('管理员名字').fontSize(13).fontWeight(FontWeight.Bold).fontColor(this.ink).width('100%').margin({ top: 11 })
       TextInput({ text: this.keeperText }).maxLength(18).fInput().margin({ top: 5 })
         .onChange((value: string): void => { this.keeperText = value })
+      this.CharCount(this.keeperText, 18)
       Button('保存并继续').fontSize(14).fontColor('#fff8e9').backgroundColor(this.green).borderRadius(10).width('100%').height(44)
         .margin({ top: 12 }).enabled(!this.working)
         .onClick((): void => { this.commitProfile() })
@@ -2471,7 +2517,8 @@ struct Index {
   Dialogue() {
     Column() {
 
-      Button('与星璃自由聊天 · AI').fbtn().margin({bottom:8}).onClick(() => {this.openAIChat()})
+      Button('离线对话').fbtn().width('100%').onClick(() => { this.view = 7; this.dialogueIndex = 0 })
+    Button('与星璃自由聊天 · AI').fbtn().margin({bottom:8}).onClick(() => {this.openAIChat()})
       this.Hero(this.secondaryHeroHeight())
       Row({ space: 10 }) {
         ForEach([this.dialogueFace()], (face: string): void => {
@@ -2570,6 +2617,7 @@ struct Index {
         .fontColor(this.ink).width('100%')
       TextInput({ text: this.taskLabel }).maxLength(MAX_TASK_LABEL_LENGTH).fInput().margin({ top: 5 })
         .onChange((value: string): void => { this.taskLabel = value })
+      this.CharCount(this.taskLabel, MAX_TASK_LABEL_LENGTH)
       Row({ space: 8 }) {
         Checkbox({ name: 'taskRepeat', group: 'task' }).select(this.taskRepeat).width(18).height(18)
           .onChange((checked: boolean): void => { this.taskRepeat = checked })
@@ -2867,6 +2915,12 @@ struct Index {
   }
 
   @Builder
+  CharCount(value: string, max: number) {
+    Text(value.length.toString() + ' / ' + max.toString()).fontSize(11)
+      .fontColor(value.length >= max ? '#9b4a40' : this.muted).textAlign(TextAlign.End).width('100%')
+  }
+
+  @Builder
   DraftPage() {
     Column() {
 
@@ -2892,12 +2946,15 @@ struct Index {
             Button(label).fbtn().borderRadius(18).margin({ right: 5, bottom: 9 }).onClick(() => { this.template(index) })
           })
         }.width('100%')
-        Text('标题').fontSize(13).fontWeight(FontWeight.Bold).fontColor(this.ink).width('100%')
-        TextInput({ placeholder: '给这一天留个名字', text: this.titleText }).maxLength(48).fInput().margin({ top: 5 })
+        if (this.chatDraftNotice) { this.Box('聊天草稿', '请检查、编辑后再保存；聊天原文不会自动归档。') }
+        Text('标题（选填）').fontSize(13).fontWeight(FontWeight.Bold).fontColor(this.ink).width('100%')
+        TextInput({ placeholder: '给这一天留个名字（最多 48 字）', text: this.titleText }).maxLength(48).fInput().margin({ top: 5 })
           .onChange((value: string): void => { if (this.titleText !== value) { this.titleText = value; this.changed() } })
+        this.CharCount(this.titleText, 48)
         Text('今天发生了什么？').fontSize(13).fontWeight(FontWeight.Bold).fontColor(this.ink).width('100%').margin({ top: 11 })
-        TextArea({ placeholder: '写下想留下的片段', text: this.bodyText }).height(140).maxLength(1200).fArea().margin({ top: 5 })
+        TextArea({ placeholder: '写下想留下的片段（最多 1200 字）', text: this.bodyText }).height(240).maxLength(1200).fArea().lineHeight(30).margin({ top: 5 })
           .onChange((value: string): void => { if (this.bodyText !== value) { this.bodyText = value; this.changed() } })
+        this.CharCount(this.bodyText, 1200)
         Row() {
           Text('日记正文').fontSize(12).fontColor(this.muted).layoutWeight(1)
           Button('暂存草稿').fbtn().enabled(this.dirty && this.vaultReady && !this.working).onClick(() => {
@@ -2905,6 +2962,8 @@ struct Index {
             this.flash('正在将草稿加密保存到本机。')
           })
         }.width('100%').margin({ top: 5 })
+        Button(this.editorMore ? '收起心情、天气、标签与日期 ▲' : '心情、天气、标签与日期（选填） ▼').fbtn().width('100%').margin({top:8}).onClick(() => { this.editorMore = !this.editorMore })
+        if (this.editorMore) {
         Row({ space: 10 }) {
           Column({ space: 5 }) {
             Text('心情').fontSize(13).fontWeight(FontWeight.Bold).fontColor(this.ink)
@@ -2922,21 +2981,24 @@ struct Index {
             .onChange((value: string) => { this.customMood = value })
           Button('设为心情').fbtn().onClick(() => { this.setMood() })
         }.margin({ top: 8 })
+        this.CharCount(this.customMood, 10)
         Text('标签').fontSize(13).fontWeight(FontWeight.Bold).fontColor(this.ink).width('100%').margin({ top: 11 })
-        TextInput({ placeholder: '学习, 游戏（用逗号分隔）', text: this.tagText }).maxLength(80).fInput().margin({ top: 5 })
+        TextInput({ placeholder: '学习, 游戏（最多 80 字）', text: this.tagText }).maxLength(80).fInput().margin({ top: 5 })
           .onChange((value: string): void => { if (this.tagText !== value) { this.tagText = value; this.changed() } })
+        this.CharCount(this.tagText, 80)
         Row({ space: 10 }) {
           Column({ space: 5 }) {
-            Text('记录日期').fontSize(13).fontWeight(FontWeight.Bold).fontColor(this.ink)
+            Text('记录日期（10 位）').fontSize(13).fontWeight(FontWeight.Bold).fontColor(this.ink)
             TextInput({ text: this.dateText }).maxLength(10).fInput()
               .onChange((value: string): void => { if (this.dateText !== value) { this.dateText = value; this.changed() } })
           }.layoutWeight(1).alignItems(HorizontalAlign.Start)
           Column({ space: 5 }) {
-            Text('时间').fontSize(13).fontWeight(FontWeight.Bold).fontColor(this.ink)
+            Text('时间（5 位）').fontSize(13).fontWeight(FontWeight.Bold).fontColor(this.ink)
             TextInput({ text: this.timeText }).maxLength(5).fInput()
               .onChange((value: string): void => { if (this.timeText !== value) { this.timeText = value; this.changed() } })
           }.layoutWeight(1).alignItems(HorizontalAlign.Start)
         }.width('100%').margin({ top: 11 })
+        }
         Text('图片 · ' + photos(this.attachmentId).length + '/4　每张不超过 3 MB').fontSize(13).fontColor(this.ink).margin({ top: 10 })
         Flex({ wrap: FlexWrap.Wrap }) {
           ForEach(photos(this.attachmentId), (id: string, index: number) => {
@@ -3063,7 +3125,7 @@ struct Index {
         .onChange((value: string): void => { this.pinText = value })
       if (!this.pinSet) {
         Text('再输入一次').fontSize(13).fontWeight(FontWeight.Bold).fontColor(this.ink).width('100%')
-        TextInput({ placeholder: '再输入一次', text: this.pinConfirm }).type(InputType.Password).maxLength(12).fInput()
+        TextInput({ placeholder: '再输入 6–12 位数字', text: this.pinConfirm }).type(InputType.Password).maxLength(12).fInput()
           .onChange((value: string): void => { this.pinConfirm = value })
       }
       if (this.message.length > 0) {
@@ -3171,6 +3233,9 @@ struct Index {
       }.width('100%')
       Column() {
         Text('星璃与生活').fontSize(22).fontFamily(this.serif).fontColor(this.ink).width('100%')
+        this.FeatureRow('成就收藏', '记录生活获得的勋章', 'badges', () => { this.changeTab(2) })
+        this.FeatureRow('专注时钟', '留一段安静时间', 'leaf', () => { this.openShelf(2) })
+        this.FeatureRow('档案整理', '草稿、回收站与备份', 'save', () => { this.openShelf(4) })
         this.FeatureRow('星璃衣橱', '互动、换装与时节', 'me', () => { this.wardrobeFromProfile = true; this.view = 19 })
         this.FeatureRow('星璃陪伴', '来小屋坐一会儿', 'home', () => { this.openShelf(0) })
         this.FeatureRow('生活周报', '最近七天的回忆', 'books', () => { this.openShelf(3) })
@@ -3271,14 +3336,14 @@ struct Index {
       } else {
         if (this.changingPin) {
           Text('原 PIN').fontSize(13).fontWeight(FontWeight.Bold).fontColor(this.ink).width('100%')
-          TextInput({ placeholder: '输入原 PIN', text: this.currentPin }).type(InputType.Password).maxLength(12).fInput()
+          TextInput({ placeholder: '原 PIN（6–12 位）', text: this.currentPin }).type(InputType.Password).maxLength(12).fInput()
             .margin({ top: 5, bottom: 10 }).onChange((value: string): void => { this.currentPin = value })
         }
         Text('新的 PIN（6–12 位数字）').fontSize(13).fontWeight(FontWeight.Bold).fontColor(this.ink).width('100%')
         TextInput({ placeholder: '6 到 12 位数字', text: this.pinText }).type(InputType.Password).maxLength(12).fInput()
           .margin({ top: 5 }).onChange((value: string): void => { this.pinText = value })
         Text('再输入一次').fontSize(13).fontWeight(FontWeight.Bold).fontColor(this.ink).width('100%').margin({ top: 11 })
-        TextInput({ placeholder: '再输入一次', text: this.pinConfirm }).type(InputType.Password).maxLength(12).fInput()
+        TextInput({ placeholder: '再输入 6–12 位数字', text: this.pinConfirm }).type(InputType.Password).maxLength(12).fInput()
           .margin({ top: 5 }).onChange((value: string): void => { this.pinConfirm = value })
         if (this.message.length > 0) {
           Text(this.message).fontSize(13).fontColor('#7a352f').width('100%').margin({ top: 8 })
@@ -3318,11 +3383,11 @@ struct Index {
         Column() {
           if (this.view === 18) {
             Column() {
-              Companion({diary:this.aiDiary,settings:this.aiSource===9,outfit:this.outfit,leave:()=>{this.back()}})
+              Companion({diary:this.aiDiary,settings:this.aiSource===9,outfit:this.outfit,hasDraft:this.hasDraft,leave:()=>{this.back()},toDraft:(body: string)=>{this.openChatDraft(body)},offline:()=>{this.closeView();this.tab=0;this.view=7;this.dialogueIndex=0}})
             }.layoutWeight(1).width('100%')
           } else {
             if (this.view === 0 && this.tab === 0) { this.Mast() }
-            else { this.Head(this.pageTitle(), this.view !== 0 || this.badgeOpen >= 0) }
+            else { this.Head(this.pageTitle(), this.view !== 0 || this.tab === 2 || this.badgeOpen >= 0) }
             Scroll(this.pageScroller) {
               Column() {
                 if (!this.ready) {
@@ -3401,11 +3466,11 @@ struct Index {
             }.width('100%').padding({ left: 12, right: 12, top: 10, bottom: 10 })
               .backgroundColor(this.paper).border({ width: { top: 1 }, color: '#d6c39d' })
           }
-          if (this.view !== 8 && (this.view !== 5 || this.profileFromMe)) {
+          if (this.view !== 1 && this.view !== 8 && (this.view !== 5 || this.profileFromMe)) {
             Row() {
               this.NavItem('小屋', 'home', 0)
               this.NavItem('档案', 'records', 1)
-              this.NavItem('成就', 'badges', 2)
+              this.NavItem(this.book.keeper, 'books', 4)
               this.NavItem('我的', 'me', 3)
             }.width('100%').height(58).backgroundColor('#f3e6ce').border({ width: { top: 1 }, color: '#e1bd8c' })
               .padding({ left: 2, right: 2, top: 3, bottom: 4 })

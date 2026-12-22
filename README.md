@@ -10,7 +10,7 @@
 
 <p><img src="docs/showcase/platform-badges.svg" alt="OpenHarmony API 20、ArkTS / ArkUI、本机优先、可选 AI" width="620"></p>
 
-[功能展示](#功能展示) · [开始使用](#开始使用) · [技术架构](#技术架构) · [验证与进度](#验证与进度)
+[3.1 使用说明书](docs/USER-MANUAL-3.1.md) · [下载交互预览](https://raw.githubusercontent.com/Kal-tist-star/TodayArchive/main/docs/showcase/preview-3.1.html) · [功能展示](#功能展示) · [开始使用](#开始使用) · [技术架构](#技术架构) · [验证与进度](#验证与进度)
 
 <img src="entry/src/main/resources/rawfile/archives-noon.webp" alt="午后的时光档案馆：星璃与窗边的小猫" width="720">
 
@@ -28,18 +28,31 @@
 
 | 平台 | 当前状态 | 获取方式 |
 |:---|:---|:---|
-| 鸿蒙（OpenHarmony） | API 20 原生开发版；HAP 需配置签名 | [HAP 开发包（Releases）](https://github.com/Kal-tist-star/TodayArchive/releases) · [下载完整源码 ZIP](https://github.com/Kal-tist-star/TodayArchive/archive/refs/heads/main.zip) · [构建与签名说明](BUILD-DEV-ECO.md) |
+| 鸿蒙（OpenHarmony） | API 20 · **3.1.0 源码候选版**；旧版 HAP 需配置签名 | [HAP 开发包（Releases）](https://github.com/Kal-tist-star/TodayArchive/releases) · [下载完整源码 ZIP](https://github.com/Kal-tist-star/TodayArchive/archive/refs/heads/main.zip) · [构建与签名说明](BUILD-DEV-ECO.md) |
 | Android（安卓） | **1.1.1-beta 测试版**；采用固定发行签名 | [Android 测试版下载（Releases）](https://github.com/Kal-tist-star/TodayArchive/releases) · [Android 源码与构建说明](android/README.md) |
 
 > Android beta 的新增原生功能尚待真机验收。此前 alpha 使用不同测试签名，不能直接覆盖，新版固定发行签名；不要为升级卸载旧版或清除数据。
 >
 > 鸿蒙版提供源码与未签名 HAP 开发包。未签名 HAP 不能直接安装，正式面向其他设备的分发仍需符合相应签名与设备要求。请勿为了签名不匹配而卸载已有应用或清除数据。
 
+## 3.1 用户体验更新
+
+**把功能收回到记录、回顾和陪伴。**
+
+- 小屋：一句话快速存档、今日小目标、最近公开档案；去掉重复问候，保留原版场景、时节和戳戳表情。
+- 档案：保留新版档案首页、日历、搜索、草稿与回收站。编辑器放大正文，标题选填，其他信息可展开；限长字段明确显示字数或格式。
+- 星璃：独立导航入口、可选 AI 与记忆簿；支持将用户最近聊天文字在本机整理为可编辑草稿，不额外联网、不自动归档。
+- 我的：原成就、衣橱、信箱、周报、专注及设置集中收纳。
+
+[**阅读新版说明书**](docs/USER-MANUAL-3.1.md) · [**下载离线交互预览（HTML）**](https://raw.githubusercontent.com/Kal-tist-star/TodayArchive/main/docs/showcase/preview-3.1.html)（保存为 HTML，双击打开；只使用模拟数据。）
+
+> 3.1 鸿蒙源码候选版已经更新，42 项宿主逻辑与源码检查通过，交互预览逻辑通过。新 ArkUI/HAP 编译、真实设备、真实模型服务未核实；Releases 中已有 HAP 与 Android APK **未更新为 3.1**。预览的界面及部分行为与实际原生候选版有差异，说明书列出验收范围。
+
 ## 功能展示
 
 > **档案首页源码改进（2026-12-23）：** 新版增加公开档案/本月存档/重要回忆统计、统一快捷入口、星璃空状态及原草稿续写入口。38 项宿主测试通过；未重新编译 HAP 或进行真机验收，原发布包不含此改动。查看 [新版布局预览与说明](docs/ARCHIVE-HOME.md)。
 
-以下为 **已确认的交互原型实测截图**，用于说明 UI 和功能设计；演示数据不属于真实用户记录，也不是新原生 HAP 的真机截图。
+以下为 **历史版本交互原型实测截图**（不是 3.1 新版），用于说明 UI 和功能设计；演示数据不属于真实用户记录，也不是新原生 HAP 的真机截图。
 
 <div align="center">
 <table>
@@ -93,13 +106,13 @@
 <sub>Android 版宿主浏览器实测截图，非安卓真机截图。</sub>
 </div>
 
-Android 版保留录入日记、任务与 XP、搜索/日历/收藏、时节切换和角色互动，采用独立加密本机状态实现。Android 1.1.0 新增候选记忆与来源、相关召回、成长式人格、模拟心情及可选本地约定提醒；保留草稿恢复、密码加密备份与专注通知。1.1.1 增加动态上下文（最多 24 轮）、旧话题相关召回与本地连续性摘录，保留六轮节省模式。鸿蒙仍为先前版本，尚未移植星璃 1.1；独立私密 PIN 和系统桌面卡片尚未提供。详情见 [Android 版本说明](android/README.md)。
+Android 版保留录入日记、任务与 XP、搜索/日历/收藏、时节切换和角色互动，采用独立加密本机状态实现。Android 1.1.0 新增候选记忆与来源、相关召回、成长式人格、模拟心情及可选本地约定提醒；保留草稿恢复、密码加密备份与专注通知。1.1.1 增加动态上下文（最多 24 轮）、旧话题相关召回与本地连续性摘录，保留六轮节省模式。鸿蒙 3.1 保留原有六轮聊天机制，尚未移植星璃 1.1；独立私密 PIN 和系统桌面卡片尚未提供。详情见 [Android 版本说明](android/README.md)。
 
 ## 星璃 AI：可选，且由用户控制
 
 - 无需联网即可使用本地记录和离线陪伴功能。
 - 用户主动启用 AI 时，填写可信服务的 HTTPS 地址、模型名称和自己的 API Key。
-- 自由聊天请求携带角色指令、当前消息及相关确认记忆。鸿蒙旧版最近 6 轮；安卓 1.1.1 连续模式按预算最多 24 轮，并按需召回相关旧聊天摘录。不自动读取日记。
+- 自由聊天请求携带角色指令、当前消息及相关确认记忆。鸿蒙最近 6 轮；安卓 1.1.1 连续模式按预算最多 24 轮，并按需召回相关旧聊天摘录。不自动读取日记。
 - 公开日记可在发送前预览并单独确认，只发送所选篇目的标题和正文。私密档案不提供 AI 回信入口。
 - AI 密钥、聊天及记忆使用本机系统密钥加密保存。关闭 AI 后移除已保存的密钥。
 
@@ -170,7 +183,9 @@ TodayArchive/
 
 ## 验证与进度
 
-| 类别 | 2026-12-22 验证结果 |
+**当前 3.1 候选源码：42/42 宿主检查通过；新 HAP 未编译，真机未经核实。**
+
+| 类别 | 2026-12-22 历史版本验证结果 |
 |:---|:---|
 | HTML 原型 | 37 个页面和交互状态，在 1200 / 390 / 320 px 宽度完成浏览器检查 |
 | 原生工程 | OpenHarmony API 20 Hvigor 调试构建成功，生成未签名 HAP |
@@ -197,6 +212,7 @@ node entry/src/main/ets/privacy/test-vault-host.cjs
 
 | 文档 | 内容 |
 |:---|:---|
+| [3.1 使用说明书](docs/USER-MANUAL-3.1.md) | 快速记录、四入口、字数限制、星璃草稿与验收范围 |
 | [BUILD-DEV-ECO.md](BUILD-DEV-ECO.md) | SDK 配置、签名、构建、模拟器和设备验收 |
 | [档案首页改进](docs/ARCHIVE-HOME.md) | 新版档案首页布局、回归验证与技术栈 |
 | [GUIDE.md](GUIDE.md) | 日记、成长、收藏、信箱、专注、回顾和偏好 |
