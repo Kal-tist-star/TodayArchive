@@ -1,35 +1,191 @@
-# 今日已存档 · 3.0 · OpenHarmony API 20 源码
+<div align="center">
 
-[3.0 星璃 AI 使用与验证](AI-3.0.md) · [原有功能说明](GUIDE.md) · [2.0 历史测试报告](TEST-2.0.md)
+<img src="AppScope/resources/base/media/app_icon.png" width="104" alt="今日已存档应用图标">
 
-本工程使用 ArkTS 和 ArkUI Stage，按《今日已存档》HTML 美术完成版的截图校准。日记和原有功能离线运行，AI 可选联网，无账号、无音效，四个时段可随本机时钟自动切换或在衣橱手动选择。
+# 今日已存档 · TodayArchive
 
-当前全页面 UI 复刻、时节和表情说明见 [UI-REPLICA.md](UI-REPLICA.md)。
+**把普通的今天，写成明天值得回看的档案。**
 
-## 运行与提交
+一款水彩手账风格的本地生活记录应用，融合日记、每日任务、成长收藏和星璃 AI 陪伴。
 
-请先阅读 [构建与验收说明](BUILD-DEV-ECO.md)。提交包内提供 API 20 工程和测试，HTML 原型与独立美术压缩包不属于运行依赖。提交版不含本机签名、SDK 路径、用户数据和构建缓存。仅在可信开发机为自己的设备配置签名，已有安装签名不匹配时请勿卸载或清除数据。
+<p><img src="docs/showcase/platform-badges.svg" alt="OpenHarmony API 20、ArkTS / ArkUI、本机优先、可选 AI" width="620"></p>
 
-## 原生功能
+[功能展示](#功能展示) · [开始使用](#开始使用) · [技术架构](#技术架构) · [验证与进度](#验证与进度)
 
-- 新建、查看、编辑、删除日记；正文、可选图片、心情、天气、标签、日期、收藏；公开记录支持搜索和日历筛选。
-- 首次命名、角色分支对话、小屋场景随本机时钟与回前台自动切换、推荐／自建任务、每天重复、完成与撤销、每日经验上限、已录入数量和心情统计。
-- 私密档案创建时可设锁，保存的是设备密钥加密后的标题、正文、日期、标签、情绪与图片关联。不会在公开搜索、日历或心情统计里泄露。附件保存到应用沙箱，密文与正文分开。PIN 是 6–12 位的 App 访问门槛，并非加密密钥；退后台会锁回。
-- 在档案详情选择“单独加锁”或“转为公开”。公开前需要验证 PIN 并再次确认。历史备份中的旧版本不随转换清除。隐私设置中可以凭旧 PIN 修改 PIN，不能绕过验证找回。系统密钥可用时，编辑内容会自动加密暂存一份。已设 PIN 时需验证才能恢复。详见[私密模块说明](entry/src/main/ets/privacy/README.md)。
-- 每日首次进入加 5 XP，新建日记加 20 XP。同日同名任务首次完成加 10 XP，每日普通任务最多 65 XP，全部完成另加 15 XP。前六枚成就各奖励 30 XP，最后两枚各 50 XP，每枚只奖励一次。每 100 XP 升一级，第 5、10 级更换称号。
-- 原生端保留五个离线话题，“摸摸头”可继续选择；衣橱可手动调整时节与时段。最多保存 500 篇记录。
+<img src="entry/src/main/resources/rawfile/archives-noon.webp" alt="午后的时光档案馆：星璃与窗边的小猫" width="720">
 
-## 验证边界
+<sub>每个普通的今天，都值得被保存。</sub>
 
-2026-12-22 UI 复刻版本已通过 OpenHarmony API 20 Hvigor 调试构建和 35 项宿主测试；此前版本曾在独立 Mate 70 API 20 模拟器核对存储、系统密钥、加密附件字节、导航、任务、成就与对话。本次新 UI 版本未覆盖安装，仍需真机逐页复核。物理设备、系统相册权限、真实照片和系统回收进程等场景仍需在目标设备验证。请使用虚构资料试机。
+</div>
 
-## 本地测试（不是 HAP 构建）
+## 项目简介
 
-在工程根目录用 Python 3 和 Node 24。旧版静态脚本仍会报告禁止联网项失败，3.0 网络权限另有白名单测试。
+在时光档案馆里，用户可以记录自己的日常、完成小目标、回看生活轨迹。小屋的光线随四个时段改变，星璃会根据本地状态进行轻量互动。
 
-```sh
-python tools/verify_project.py
+项目采用 **OpenHarmony API 20、ArkTS 与 ArkUI Stage** 构建鸿蒙原生应用。无需注册账号即可开始记录，原生生产界面使用真实本地数据。AI 是可选能力，默认关闭。
+
+## 选择平台
+
+| 平台 | 当前状态 | 获取方式 |
+|:---|:---|:---|
+| 鸿蒙（OpenHarmony） | 原生源码已完成，API 20 调试构建通过 | [下载完整源码 ZIP](https://github.com/Kal-tist-star/TodayArchive/archive/refs/heads/main.zip) · [构建与签名说明](BUILD-DEV-ECO.md) |
+| Android（安卓） | 正在进行独立移植 | APK 完成实际构建与验证后在此提供下载入口 |
+
+> 鸿蒙版目前提供源码与构建指引。调试构建生成的未签名 HAP 不能直接安装，正式面向其他设备的分发仍需符合相应签名与设备要求。请勿为了签名不匹配而卸载已有应用或清除数据。
+
+## 功能展示
+
+以下为 **已确认的交互原型实测截图**，用于说明 UI 和功能设计；演示数据不属于真实用户记录，也不是新原生 HAP 的真机截图。
+
+<div align="center">
+<table>
+<tr>
+<td align="center"><img src="docs/showcase/home.webp" alt="小屋首页：星璃和每日任务" width="225"><br><b>小屋 · 每日任务</b></td>
+<td align="center"><img src="docs/showcase/draft.webp" alt="新建档案页面" width="225"><br><b>记录 · 手账编辑</b></td>
+<td align="center"><img src="docs/showcase/calendar.webp" alt="存档日历" width="225"><br><b>回顾 · 心情日历</b></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/showcase/chat.webp" alt="星璃 AI 聊天" width="225"><br><b>陪伴 · 星璃聊天</b></td>
+<td align="center"><img src="docs/showcase/memory.webp" alt="星璃记忆簿" width="225"><br><b>记忆 · 自主管理</b></td>
+<td align="center"><img src="docs/showcase/collection.webp" alt="成就收藏册" width="225"><br><b>成长 · 成就收藏</b></td>
+</tr>
+</table>
+</div>
+
+### 记录、成长与陪伴
+
+| 模块 | 鸿蒙原生功能 |
+|:---|:---|
+| 📔 时光手账 | 日记新增、编辑、删除、收藏；文字、心情、天气、标签、日期与多图；搜索、日历、往日回忆、Markdown 导出 |
+| 🌱 每日成长 | 自建与推荐任务、每日重复、完成与撤销、专注时钟；经验上限和防重复领奖、等级与 8 枚成就 |
+| ✨ 星璃陪伴 | 离线分支对话、戳一戳、摸头、送花、好感度、衣橱及小屋收藏；可选自由聊天、记忆簿和日记回信 |
+| 🍁 时光小屋 | 清晨、午后、黄昏、夜晚 4 个时段，7 种季节和节庆装饰；支持自动切换和手动预览 |
+| ✉️ 生活工具 | 时光信箱、生活周报、草稿箱、30 天回收站、本机备份、阅读偏好、本地提醒、桌面服务卡片 |
+| 🔐 私密存档 | 系统密钥保护的加密文本与附件，PIN 访问门槛，后台自动重新锁定；私密记录排除于公开搜索、日历及统计 |
+
+详细能力及使用步骤见 [功能指南](GUIDE.md)。
+
+### 四时段与七时节
+
+<div align="center">
+  <table>
+  <tr>
+  <td align="center"><img src="entry/src/main/resources/rawfile/archives-morning.webp" alt="清晨档案馆" width="320"><br>清晨</td>
+  <td align="center"><img src="entry/src/main/resources/rawfile/archives-noon.webp" alt="午后档案馆" width="320"><br>午后</td>
+  </tr>
+  <tr>
+  <td align="center"><img src="entry/src/main/resources/rawfile/archives-dusk.webp" alt="黄昏档案馆" width="320"><br>黄昏</td>
+  <td align="center"><img src="entry/src/main/resources/rawfile/archives-night.webp" alt="夜晚档案馆" width="320"><br>夜晚</td>
+  </tr>
+  </table>
+  <img src="docs/showcase/seasons-and-expressions.webp" alt="原型中七种时节的变化和首次、第五次、第十次戳戳表情实测截图" width="690">
+</div>
+
+清晨、午后、黄昏、夜晚采用四张原始场景插画。时节则在原画上叠加匹配的色调和装饰，并同步显示于小屋。切换不需要重建页面，原型中已验证滚动位置保持；原生代码保留原始戳戳表情规则，详见 [全页面复刻说明](UI-REPLICA.md)。
+
+## 星璃 AI：可选，且由用户控制
+
+- 无需联网即可使用本地记录和离线陪伴功能。
+- 用户主动启用 AI 时，填写可信服务的 HTTPS 地址、模型名称和自己的 API Key。
+- 自由聊天请求携带角色指令、当前消息、最近 6 轮对话以及已经确认的记忆。不自动读取日记。
+- 公开日记可在发送前预览并单独确认，只发送所选篇目的标题和正文。私密档案不提供 AI 回信入口。
+- AI 密钥、聊天及记忆使用本机系统密钥加密保存。关闭 AI 后移除已保存的密钥。
+
+> 第三方模型可能产生费用或保留发送的数据，请在连接真实服务前了解其政策。PIN 是 App 的访问门槛，实际加密由设备密钥保护；卸载或清除数据可能影响可恢复性。
+
+[AI 接入说明](AI-3.0.md) · [私密模块及安全边界](entry/src/main/ets/privacy/README.md)
+
+## 开始使用
+
+### 开发环境
+
+- DevEco Studio
+- OpenHarmony SDK **API 20**
+- 本机 Java / DevEco 官方构建工具
+- Node.js 24 与 Python 3（运行宿主测试）
+
+### 下载并运行鸿蒙版
+
+```bash
+git clone https://github.com/Kal-tist-star/TodayArchive.git
+cd TodayArchive
+```
+
+1. 使用 DevEco Studio 打开工程根目录，配置 API 20 SDK。
+2. 同步工程，为测试设备或模拟器配置合适的签名。
+3. 选择目标设备后 Run，或在 Build 菜单构建 HAP。
+4. 首次打开点击「翻开档案簿」，设置昵称即可开始使用，无需注册账号。
+
+仓库不包含签名私钥、个人数据、API Key 或本机 SDK 路径。更多细节见 [构建与验收说明](BUILD-DEV-ECO.md)。
+
+## 技术架构
+
+```mermaid
+flowchart TD
+    UI["ArkUI：小屋 / 手账 / 任务 / 成就"] --> N["Notebook：日记与任务领域逻辑"]
+    CHAT["Companion：聊天 / 记忆 / 回信"] --> M["Companion Model：请求与回复处理"]
+    UI --> STORE["ArchiveStore：本机存储"]
+    N --> STORE
+    STORE --> VAULT["ArchiveVault：设备密钥 / 加密附件"]
+    CHAT --> VAULT
+    M --> HTTP["HTTPS · 用户主动启用"]
+    UI --> DEVICE["系统能力：提醒 / 导出 / 服务卡片"]
+```
+
+```text
+TodayArchive/
+├─ AppScope/                    # 应用图标与全局配置
+├─ entry/src/main/
+│  ├─ ets/
+│  │  ├─ pages/                 # 小屋、档案、任务与星璃 UI
+│  │  ├─ model/                 # 日记、任务、成长、AI 和本机存储
+│  │  ├─ privacy/               # 加密档案及附件
+│  │  ├─ card/                  # 鸿蒙桌面服务卡片
+│  │  └─ entryability/          # 应用入口
+│  └─ resources/rawfile/        # 水彩场景、角色、字体和图标
+├─ tests/                       # 宿主逻辑与源码检查
+├─ tools/                       # 静态验证工具
+└─ docs/showcase/               # 公开展示用原型截图
+```
+
+## 验证与进度
+
+| 类别 | 2026-12-22 验证结果 |
+|:---|:---|
+| HTML 原型 | 37 个页面和交互状态，在 1200 / 390 / 320 px 宽度完成浏览器检查 |
+| 原生工程 | OpenHarmony API 20 Hvigor 调试构建成功，生成未签名 HAP |
+| 本地回归测试 | **35 / 35 通过**：24 项原有业务测试、6 项 B 版布局或交互逻辑测试、5 项 UI 原生代码检查 |
+| 宿主加密测试 | AES-GCM 往返、篡改与跨 ID 拒绝、PIN 冷却、锁回与附件模式检查通过 |
+| 新版真机验收 | ⏳ 最新原生 UI 尚未逐页安装与截图比对；生产 AI 服务、真实照片及设备后台场景仍待核对 |
+
+上述是本机与云端测试结果，并非 GitHub CI 状态或真机全部验收结论。
+
+```bash
 node --test tests/*.test.cjs
 ```
 
-宿主加密测试另需能解析 TypeScript 5.8，运行 `node entry/src/main/ets/privacy/test-vault-host.cjs`。App 本身没有第三方运行依赖。
+宿主加密验证需要可用的 TypeScript 5.8 解析器：
+
+```bash
+node entry/src/main/ets/privacy/test-vault-host.cjs
+```
+
+旧版静态工具中的“禁止联网”检查需结合 3.0 可选 AI 的网络权限白名单理解，不替代原生编译和设备测试。详见 [UI-REPLICA.md](UI-REPLICA.md)。
+
+## 项目文档
+
+| 文档 | 内容 |
+|:---|:---|
+| [BUILD-DEV-ECO.md](BUILD-DEV-ECO.md) | SDK 配置、签名、构建、模拟器和设备验收 |
+| [GUIDE.md](GUIDE.md) | 日记、成长、收藏、信箱、专注、回顾和偏好 |
+| [AI-3.0.md](AI-3.0.md) | 星璃自由聊天、记忆、回信、发送范围及费用 |
+| [UI-REPLICA.md](UI-REPLICA.md) | 全页面复刻、时节、表情以及本次验证记录 |
+| [隐私模块说明](entry/src/main/ets/privacy/README.md) | 私密存档、PIN 和设备密钥 |
+| [TEST-2.0.md](TEST-2.0.md) | 历史版本测试报告 |
+
+<div align="center">
+
+**今日已存档**<br>
+愿你每一次回看，都能找到当时的自己。
+
+</div>

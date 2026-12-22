@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="690" height="34" viewBox="0 0 690 34" role="img" aria-labelledby="title">
+  <title id="title">OpenHarmony API 20, ArkTS and ArkUI, Local first, Optional AI</title>
+  <g font-family="Arial, sans-serif" font-size="13" font-weight="600">
+    <rect x="0" y="1" width="201" height="32" rx="6" fill="#516741"/><text x="100.5" y="21.5" fill="#fffaf0" text-anchor="middle">OpenHarmony API 20</text>
+    <rect x="210" y="1" width="156" height="32" rx="6" fill="#687a4c"/><text x="288" y="21.5" fill="#fffaf0" text-anchor="middle">ArkTS / ArkUI</text>
+    <rect x="375" y="1" width="150" height="32" rx="6" fill="#a87a45"/><text x="450" y="21.5" fill="#fffaf0" text-anchor="middle">Local first</text>
+    <rect x="534" y="1" width="156" height="32" rx="6" fill="#8e6049"/><text x="612" y="21.5" fill="#fffaf0" text-anchor="middle">Optional AI</text>
+  </g>
+</svg>
