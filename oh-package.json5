@@ -1,0 +1,8 @@
+{
+  "name": "today-archive",
+  "version": "3.0.2",
+  "description": "今日已存档 · 离线手账",
+  "modelVersion": "6.0.0",
+  "dependencies": {},
+  "devDependencies": {}
+}

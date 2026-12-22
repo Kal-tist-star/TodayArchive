@@ -1,0 +1,6 @@
+{
+  "string": [
+    { "name": "entry_name", "value": "今日已存档" },
+    { "name": "module_desc", "value": "手绘魔法手账，支持离线存档" }
+  ]
+}

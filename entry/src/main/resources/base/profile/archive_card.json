@@ -1,0 +1,18 @@
+{
+  "forms": [
+    {
+      "name": "ArchiveDesk",
+      "description": "$string:module_desc",
+      "src": "./ets/card/Desk.ets",
+      "uiSyntax": "arkts",
+      "isDefault": true,
+      "updateEnabled": true,
+      "scheduledUpdateTime": "00:01",
+      "updateDuration": 0,
+      "defaultDimension": "2*2",
+      "supportDimensions": [
+        "2*2"
+      ]
+    }
+  ]
+}
