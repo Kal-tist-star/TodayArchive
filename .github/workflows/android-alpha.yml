@@ -19,8 +19,21 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Set up Android platform and build tools
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Set up verified Android SDK archives
+        run: |
+          sdk="$RUNNER_TEMP/todayarchive-android-sdk"
+          mkdir -p "$sdk/platforms" "$sdk/build-tools"
+          curl -fsSL --retry 3 https://dl.google.com/android/repository/platform-35_r02.zip -o "$RUNNER_TEMP/platform35.zip"
+          curl -fsSL --retry 3 https://dl.google.com/android/repository/build-tools_r35_linux.zip -o "$RUNNER_TEMP/build35.zip"
+          echo "0988cacad01b38a18a47bac14a0695f246bc76c1b06c0eeb8eb0dc825ab0c8e0  $RUNNER_TEMP/platform35.zip" | sha256sum -c -
+          echo "bd3a4966912eb8b30ed0d00b0cda6b6543b949d5ffe00bea54c04c81e1561d88  $RUNNER_TEMP/build35.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/platform35.zip" -d "$sdk/platforms"
+          unzip -q "$RUNNER_TEMP/build35.zip" -d "$sdk/build-tools"
+          mv "$sdk/build-tools/android-15" "$sdk/build-tools/35.0.0"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          test -f "$sdk/platforms/android-35/android.jar"
+          test -x "$sdk/build-tools/35.0.0/aapt2"
       - name: Build and verify test-signed APK
         run: |
           bash android/build.sh
@@ -33,6 +46,14 @@ jobs:
             android/build/TodayArchive-Android-1.0.0-alpha-test.apk
             android/build/TodayArchive-Android-1.0.0-alpha-test.apk.sha256
           if-no-files-found: error
+      - name: Get verified Harmony developer package
+        if: startsWith(github.ref, 'refs/tags/android-v')
+        run: |
+          git fetch --depth=1 origin refs/heads/build-assets/harmony-3.0.2
+          git show FETCH_HEAD:TodayArchive-OpenHarmony-API20-unsigned.hap > android/build/TodayArchive-OpenHarmony-API20-unsigned.hap
+          cd android/build
+          echo "0c646cb541073a5767b2de718a87fa750dd0364b8714d1d90ecdaed925624b88  TodayArchive-OpenHarmony-API20-unsigned.hap" | sha256sum -c -
+          sha256sum TodayArchive-OpenHarmony-API20-unsigned.hap > TodayArchive-OpenHarmony-API20-unsigned.hap.sha256
       - name: Publish immutable public test release
         if: startsWith(github.ref, 'refs/tags/android-v')
         env:
@@ -44,7 +65,9 @@ jobs:
           fi
           gh release create "$GITHUB_REF_NAME" \
             --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
-            --title "今日已存档 Android 1.0.0-alpha 测试版" \
+            --title "今日已存档 双平台测试版（Android alpha / 鸿蒙开发包）" \
             --notes-file android/RELEASE-NOTES.md \
             android/build/TodayArchive-Android-1.0.0-alpha-test.apk \
-            android/build/TodayArchive-Android-1.0.0-alpha-test.apk.sha256
+            android/build/TodayArchive-Android-1.0.0-alpha-test.apk.sha256 \
+            android/build/TodayArchive-OpenHarmony-API20-unsigned.hap \
+            android/build/TodayArchive-OpenHarmony-API20-unsigned.hap.sha256

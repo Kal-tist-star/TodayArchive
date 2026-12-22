@@ -11,4 +11,8 @@
 
 更多说明：[Android README](https://github.com/Kal-tist-star/TodayArchive/tree/main/android)。
 
-鸿蒙原生版本保留在仓库根目录：[获取源码和构建指引](https://github.com/Kal-tist-star/TodayArchive#选择平台)。未签名 HAP 需要适配设备的签名才可安装。
+## 鸿蒙开发包（OpenHarmony API 20）
+- 本发布包含 **TodayArchive-OpenHarmony-API20-unsigned.hap**，来自已核对的原生 UI 版本 60842c2 的调试构建，生成时未签名。
+- **不能直接当作通用可安装包**。需要开发者按目标设备配置适当签名，或使用 DevEco Studio 打开源码重新构建；禁止为了签名冲突随意卸载旧版。
+- [获取源码和构建指引](https://github.com/Kal-tist-star/TodayArchive#选择平台)。
+- 两个平台互相独立，不共享本机资料或签名。

@@ -28,12 +28,12 @@
 
 | 平台 | 当前状态 | 获取方式 |
 |:---|:---|:---|
-| 鸿蒙（OpenHarmony） | 原生源码已完成，API 20 调试构建通过 | [下载完整源码 ZIP](https://github.com/Kal-tist-star/TodayArchive/archive/refs/heads/main.zip) · [构建与签名说明](BUILD-DEV-ECO.md) |
+| 鸿蒙（OpenHarmony） | API 20 原生开发版；HAP 需配置签名 | [HAP 开发包（Releases）](https://github.com/Kal-tist-star/TodayArchive/releases) · [下载完整源码 ZIP](https://github.com/Kal-tist-star/TodayArchive/archive/refs/heads/main.zip) · [构建与签名说明](BUILD-DEV-ECO.md) |
 | Android（安卓） | **1.0.0-alpha 测试版**；APK 已在本地构建与签名检查通过 | [Android 测试版下载（Releases）](https://github.com/Kal-tist-star/TodayArchive/releases) · [Android 源码与构建说明](android/README.md) |
 
 > Android 版尚未在真机或模拟器完成安装与原生桥接验收；测试签名不能保证后续直接覆盖升级。
 >
-> 鸿蒙版目前提供源码与构建指引。调试构建生成的未签名 HAP 不能直接安装，正式面向其他设备的分发仍需符合相应签名与设备要求。请勿为了签名不匹配而卸载已有应用或清除数据。
+> 鸿蒙版提供源码与未签名 HAP 开发包。未签名 HAP 不能直接安装，正式面向其他设备的分发仍需符合相应签名与设备要求。请勿为了签名不匹配而卸载已有应用或清除数据。
 
 ## 功能展示
 
