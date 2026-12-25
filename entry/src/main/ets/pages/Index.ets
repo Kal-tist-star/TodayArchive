@@ -1096,7 +1096,7 @@ struct Index {
     this.bodyText = text
     this.changed()
     await this.saveDraft()
-    if (this.view === 15) { this.quickText = '' }
+    if (Number(this.view) === 15) { this.quickText = '' }
   }
 
   private edit(diary?: Diary): void {
