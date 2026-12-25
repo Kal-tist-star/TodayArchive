@@ -1,6 +1,7 @@
 import { KeyboardAvoidMode as ChatKeyboardMode } from '@ohos.arkui.UIContext'
 import { http } from '@kit.NetworkKit'
 import { preferences } from '@kit.ArkData'
+import { FilePayloadStore } from '../model/FilePayloadStore'
 import { archiveVault } from '../privacy/ArchiveVault'
 import { offerTea, chatDraft, JournalChat, Turn, initialChat, requestBody, validEndpoint, readReply, greetingFor } from '../model/Companion'
 
@@ -55,7 +56,7 @@ export struct Companion {
   @State confirm: string = ''
   @State shown: number = 6
   @State welcome: string = ''
-  private db?: preferences.Preferences
+  private payload?: FilePayloadStore
   private client?: http.HttpRequest
   private previousAvoid: ChatKeyboardMode = ChatKeyboardMode.OFFSET
   private gone: boolean = false
@@ -85,9 +86,10 @@ export struct Companion {
     try {
       const context = this.getUIContext().getHostContext()
       if (!context) { throw new Error() }
-      this.db = await preferences.getPreferences(context,{name:'xingli_v3'})
-      const data = this.db.getSync('sealed','')
-      if (typeof data !== 'string') { throw new Error() }
+      const db = await preferences.getPreferences(context,{name:'xingli_v3'})
+      this.payload = await FilePayloadStore.open(context, db, 'sealed', 'companion',
+        (raw: string): void => { if (raw && !/^[A-Za-z0-9+/]+={0,2}$/.test(raw)) { throw new Error('陪伴资料格式异常。') } })
+      const data = await this.payload.read()
       const saved = data ? JSON.parse(await archiveVault.unwrapLocal('companion',data)) as JournalChat : initialChat()
       if (!this.active() || !Array.isArray(saved.turns) || !Array.isArray(saved.memories)) { throw new Error() }
       this.welcome = greetingFor(saved.turns.length >= 2 ? saved.turns[saved.turns.length-2].content : '',new Date().getHours())
@@ -109,9 +111,9 @@ export struct Companion {
     this.busy = true
     try {
       const packet = await archiveVault.wrapLocal('companion',JSON.stringify(next))
-      if (!this.db || !this.active()) { throw new Error() }
-      this.db.putSync('sealed',packet)
-      this.db.flushSync()
+      if (!this.payload || !this.active()) { throw new Error() }
+      await this.payload.write(packet, (): boolean => this.active())
+      if (!this.active()) { return false }
       this.chat = next
       this.notice = ''
       this.confirm = ''

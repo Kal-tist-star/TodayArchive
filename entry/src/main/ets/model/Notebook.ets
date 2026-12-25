@@ -201,6 +201,13 @@ export function removeEntry(book: Notebook, id: string): Notebook {
   return next
 }
 
+// A local warning only: identical text may be intentional. Do not inspect
+// private entries or block the user's choice to keep a second record.
+export function hasMatchingPublicBody(book: Notebook, body: string): boolean {
+  const text = body.trim()
+  return !!text && book.diaries.some((entry: Diary): boolean => entry.body.trim() === text)
+}
+
 export function visibleEntries(book: Notebook, query: string, favoritesOnly: boolean): Diary[] {
   const key: string = query.trim().toLowerCase()
   return book.diaries.filter((item: Diary): boolean => {

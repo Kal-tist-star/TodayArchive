@@ -4,13 +4,12 @@ import { notificationManager } from '@kit.NotificationKit'
 import { picker, fileIo } from '@kit.CoreFileKit'
 import { util } from '@kit.ArkTS'
 import { Diary, Notebook, localDate, tasksForDay } from './Notebook'
+import { publicArchiveMarkdown } from './PublicExport'
 
-export async function exportPage(context: common.UIAbilityContext, d: Diary): Promise<boolean> {
+async function exportText(context: common.UIAbilityContext, name: string, body: string): Promise<boolean> {
   const dialog = new picker.DocumentViewPicker(context)
-  const result = await dialog.save({ newFileNames: ['手账-' + d.date + '.md'] })
+  const result = await dialog.save({ newFileNames: [name] })
   if (!result.length) { return false }
-  const body: string = '# ' + d.title + '\n\n' + d.date + ' ' + d.time + '  ·  ' + d.mood + '  ·  ' +
-    d.weather + '\n\n' + d.body + '\n\n' + d.tags + '\n'
   const bytes = util.TextEncoder.create().encodeInto(body)
   const file = await fileIo.open(result[0], fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.TRUNC)
   try {
@@ -22,6 +21,17 @@ export async function exportPage(context: common.UIAbilityContext, d: Diary): Pr
     await fileIo.close(file)
   }
   return true
+}
+
+export async function exportPage(context: common.UIAbilityContext, d: Diary): Promise<boolean> {
+  const body: string = '# ' + d.title + '\n\n' + d.date + ' ' + d.time + '  ·  ' + d.mood + '  ·  ' +
+    d.weather + '\n\n' + d.body + '\n\n' + d.tags + '\n'
+  return exportText(context, '手账-' + d.date + '.md', body)
+}
+
+export async function exportPublicArchive(context: common.UIAbilityContext, book: Notebook): Promise<boolean> {
+  if (!book.diaries.length) { return false }
+  return exportText(context, '今日已存档-公开记录-' + localDate(new Date()) + '.md', publicArchiveMarkdown(book))
 }
 
 export async function reminders(context: common.UIAbilityContext, enabled: boolean, time: string, book: Notebook): Promise<void> {

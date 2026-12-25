@@ -5,15 +5,16 @@ import { cryptoFramework } from '@kit.CryptoArchitectureKit'
 import { preferences } from '@kit.ArkData'
 import { image } from '@kit.ImageKit'
 import { archiveVault, ArchiveVault } from '../privacy/ArchiveVault'
-import { reminders, exportPage } from '../model/DeviceTools'
+import { reminders, exportPage, exportPublicArchive } from '../model/DeviceTools'
 import { updateDesk } from '../card/ArchiveCard'
 import { ArchiveStore } from '../model/Store'
+import { FilePayloadStore } from '../model/FilePayloadStore'
 import {
   recordProgress, taskReport, BinItem, Letter, cloneBook, decodeBook, photos, recycle, restoreRecord, care, streak, shiftDay, weekly, checkedDate,
   applyDraft, calendarCells, DailyTask, decodePrivate, deleteTask, Diary, Draft, emptyNotebook, localDate, localTime,
   MOODS, newDraft, nextMonth, Notebook, period, PrivateEntry, publicDays, publicStreak3, putPrivate, removePrivate, saveProfile,
   grantRewards, RewardHistory, rewardXp, MAX_TASK_LABEL_LENGTH, movePrivacy, saveTask, tasksForDay, toggleTask,
-  removeEntry, visibleEntries, WEATHER
+  removeEntry, visibleEntries, WEATHER, hasMatchingPublicBody
 } from '../model/Notebook'
 
 @Extend(TextInput)
@@ -403,6 +404,20 @@ struct Index {
     } finally { this.working = false }
   }
 
+  private async exportAllPublic(): Promise<void> {
+    if (this.working || !this.ready || this.confirmTool !== 'exportAll' || !this.book.diaries.length) { return }
+    this.working = true
+    try {
+      const context = this.getUIContext().getHostContext() as common.UIAbilityContext
+      if (await exportPublicArchive(context, this.book)) { this.flash('已导出公开记录的文字版。') }
+    } catch (_error) {
+      this.flash('导出未完成。原有档案没有改变。')
+    } finally {
+      this.working = false
+      this.confirmTool = ''
+    }
+  }
+
   private async schedule(enable: boolean = true): Promise<void> {
     if (this.scheduling) { this.refreshAlarm = true; return }
     if (enable && !/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(this.alarm)) {
@@ -461,6 +476,7 @@ struct Index {
   @State resumeAction: string = ''
   @State customMood: string = ''
   private backupIds: string[] = []
+  private backupStore?: FilePayloadStore
   private backupUnreadable: boolean = false
   private draftTimer: number = -1
   private draftSerial: number = 0
@@ -567,15 +583,23 @@ struct Index {
         if (rev !== this.generation) { return }
         const stamp = localDate(new Date()) + ' ' + localTime(new Date())
         const snapshot: Snapshot = { packet: packet, ids: ids, stamp: stamp }
-        this.achievementPrefs.putSync('backup.v2', JSON.stringify(snapshot))
-        await this.achievementPrefs.flush()
+        if (!this.backupStore) { throw new Error('本机快照存储不可用。') }
+        await this.backupStore.write(JSON.stringify(snapshot),
+          (): boolean => rev === this.generation && (!this.pinSet || this.vault.isUnlocked()))
         this.backupIds = ids
         this.backupUnreadable = false
         this.backupTime = stamp
         this.flash('本机快照已保存。')
+      } else if (action === 'clearBackup') {
+        if (!this.backupStore) { throw new Error('本机快照存储不可用。') }
+        await this.backupStore.write('', (): boolean => rev === this.generation && (!this.pinSet || this.vault.isUnlocked()))
+        this.backupIds = []
+        this.backupUnreadable = false
+        this.backupTime = ''
+        this.flash('已清除本机快照，当前档案不变。')
       } else if (action === 'restore') {
-        const raw = this.achievementPrefs.getSync('backup.v2', '')
-        if (typeof raw !== 'string' || !raw) { throw new Error('未找到备份。') }
+        const raw = await this.backupStore?.read()
+        if (!raw) { throw new Error('未找到备份。') }
         const snapshot = JSON.parse(raw) as Snapshot
         const next = decodeBook(await this.vault.unwrapLocal('backup', snapshot.packet))
         for (const d of next.diaries) {
@@ -853,21 +877,27 @@ struct Index {
           this.achievementPrefs = prefs
           this.loadChoices(prefs)
           this.hasDraft = prefs.hasSync('draft.v2')
-          const backup = prefs.getSync('backup.v2', '')
-          if (typeof backup === 'string' && backup.length > 0) {
-            try {
+          try {
+            this.backupStore = await FilePayloadStore.open(context, prefs, 'backup.v2', 'backup',
+              (raw: string): void => {
+                if (!raw) { return }
+                const snapshot = JSON.parse(raw) as Snapshot
+                if (!snapshot || typeof snapshot.stamp !== 'string' || typeof snapshot.packet !== 'string' ||
+                  !Array.isArray(snapshot.ids) || !snapshot.ids.every((id: string): boolean => typeof id === 'string')) {
+                  throw new Error('快照格式异常')
+                }
+              })
+            const backup = await this.backupStore.read()
+            if (backup) {
               const snapshot = JSON.parse(backup) as Snapshot
-              if (typeof snapshot.stamp !== 'string' || typeof snapshot.packet !== 'string' ||
-                !Array.isArray(snapshot.ids) || !snapshot.ids.every((id: string): boolean => typeof id === 'string')) {
-                throw new Error('快照格式异常')
-              }
               this.backupTime = snapshot.stamp
               this.backupIds = snapshot.ids
-              this.backupUnreadable = false
-            } catch (_snapshotError) {
-              this.backupUnreadable = true
-              this.message = '本机快照无法读取，暂时保留关联附件。'
             }
+            this.backupUnreadable = false
+          } catch (_snapshotError) {
+            this.backupStore = undefined
+            this.backupUnreadable = true
+            this.message = '本机快照无法读取，暂时保留关联附件。'
           }
         }
       } catch (_error) {
@@ -1183,6 +1213,15 @@ struct Index {
     } catch (error) {
       this.flash(error instanceof Error ? error.message : '请检查昵称。')
     }
+  }
+
+  private async startWithoutProfile(): Promise<void> {
+    if (!this.ready || this.working || this.book.nickname) { return }
+    // Local alias only, no account, permissions, network or AI activation.
+    this.profileFromMe = false
+    this.nicknameText = '记录员'
+    this.keeperText = '星璃'
+    await this.commitProfile()
   }
 
   private async pick(): Promise<void> {
@@ -2319,16 +2358,33 @@ struct Index {
         }
       }.width('100%').padding(12).margin({ top: 9 }).backgroundColor('#fff3da').borderRadius(10)
     }, (b: BinItem) => b.id)
+    this.ShelfTitle('带走你的记录')
+    this.Box('导出公开记录', '将全部公开日记导出为可阅读的 Markdown 文字文件。不会包含私密档案、图片、聊天、草稿或回收站；文件未加密，不用于恢复应用。')
+    Button('导出全部公开文字 · ' + this.book.diaries.length.toString() + ' 篇').fbtn()
+      .enabled(this.ready && !this.working && this.book.diaries.length > 0).margin({ top: 8 })
+      .onClick(() => { this.confirmTool = 'exportAll' })
+    if (this.confirmTool === 'exportAll') {
+      Text('导出后，能打开这个文件的人可以阅读内容。请仅保存到可信位置。').fontSize(13)
+        .fontColor('#852e28').width('100%').margin({ top: 8 })
+      Row({ space: 8 }) {
+        Button('取消').fbtn().onClick(() => { this.confirmTool = '' })
+        Button('选择文件位置').fbtn().enabled(!this.working).onClick(() => { this.exportAllPublic() })
+      }.margin({ top: 8 })
+    }
     this.ShelfTitle('本机备份')
     ForEach([this.backupTime], (key: string) => {
       this.Box(this.backupTime || '尚无快照', '保存一份本机加密快照，含当前档案、附件引用、资料、信件和任务。无法跨设备或卸载恢复。草稿、回收站和偏好不在快照内。')
     }, (key: string) => key)
     Row({ space: 6 }) {
-      Button(this.backupTime ? '更新备份' : '创建备份').fbtn().onClick(() => { this.confirmTool = 'backup' })
-      Button('恢复备份').fbtn().enabled(!!this.backupTime && !this.hasDraft).onClick(() => { this.confirmTool = 'restore' })
+      Button(this.backupTime ? '更新备份' : '创建备份').fbtn().enabled(!!this.backupStore && !this.working).onClick(() => { this.confirmTool = 'backup' })
+      Button('恢复备份').fbtn().enabled(!!this.backupStore && !!this.backupTime && !this.hasDraft && !this.working).onClick(() => { this.confirmTool = 'restore' })
     }.margin({ top: 10 })
-    if (this.confirmTool === 'restore' || this.confirmTool === 'backup') {
+    Button('清除本机快照').fbtn().fontColor('#843827')
+      .enabled(!!this.backupStore && !!this.backupTime && !this.working)
+      .onClick(() => { this.confirmTool = 'clearBackup' }).margin({ top: 8 })
+    if (this.confirmTool === 'restore' || this.confirmTool === 'backup' || this.confirmTool === 'clearBackup') {
       Text(this.confirmTool === 'restore' ? '将替换当前档案、资料、任务和信件，并清空回收站。备份时公开的内容会恢复为公开。' :
+        this.confirmTool === 'clearBackup' ? '将清除这份本机快照，不能再用它恢复。当前档案保持不变。' :
         '将覆盖原有快照。请确认当前档案是需要保留的版本。').fontSize(13).fontColor('#852e28').margin({ top: 12 })
       Row({ space: 8 }) {
         Button('取消').fbtn().onClick(() => { this.confirmTool = '' })
@@ -2489,6 +2545,10 @@ struct Index {
           this.keeperText = this.book.keeper
           this.view = 5
         })
+      Button('先开始记录 · 不填资料').fbtn().width('100%').margin({ top: 8 })
+        .enabled(this.ready && !this.working).onClick(() => { this.startWithoutProfile() })
+      Text('无需注册，基础记录离线可用。称呼可以稍后在「我的」修改。').fontSize(12)
+        .fontColor(this.muted).width('100%').margin({ top: 8 })
     }.width('100%')
   }
 
@@ -2510,6 +2570,10 @@ struct Index {
       Button('保存并继续').fontSize(14).fontColor('#fff8e9').backgroundColor(this.green).borderRadius(10).width('100%').height(44)
         .margin({ top: 12 }).enabled(!this.working)
         .onClick((): void => { this.commitProfile() })
+      if (!this.profileFromMe && !this.book.nickname) {
+        Button('暂不设置，先记录').fbtn().width('100%').margin({ top: 8 })
+          .enabled(this.ready && !this.working).onClick(() => { this.startWithoutProfile() })
+      }
     }.width('100%')
   }
 
@@ -2946,7 +3010,12 @@ struct Index {
             Button(label).fbtn().borderRadius(18).margin({ right: 5, bottom: 9 }).onClick(() => { this.template(index) })
           })
         }.width('100%')
-        if (this.chatDraftNotice) { this.Box('聊天草稿', '请检查、编辑后再保存；聊天原文不会自动归档。') }
+        if (this.chatDraftNotice) {
+          this.Box('聊天草稿', '请检查、编辑后再保存；聊天原文不会自动归档。')
+          if (hasMatchingPublicBody(this.book, this.bodyText)) {
+            this.Box('可能已经存过', '公开档案中已有相同正文。可以返回回看，也可以修改后保存；需要重复记录时仍可手动保存。')
+          }
+        }
         Text('标题（选填）').fontSize(13).fontWeight(FontWeight.Bold).fontColor(this.ink).width('100%')
         TextInput({ placeholder: '给这一天留个名字（最多 48 字）', text: this.titleText }).maxLength(48).fInput().margin({ top: 5 })
           .onChange((value: string): void => { if (this.titleText !== value) { this.titleText = value; this.changed() } })
@@ -3298,7 +3367,9 @@ struct Index {
         this.FeatureRow('档案整理与备份', '', 'records', () => { this.openShelf(4) })
         this.FeatureRow('桌面服务卡片', '', 'home', () => { this.view = 20 })
       }.width('100%').padding(15).backgroundColor('#fff9eb').border({ width: 1, color: '#d6c39d' }).borderRadius(13)
-      this.Box('关于应用', '默认离线。AI 默认关闭，只有主动发送或测试才联网；日记、图片与私密档案均在本机处理。')
+      this.Box('关于应用', '默认无需账号。AI 默认关闭，只有主动发送或测试才访问自行设置的 HTTPS 模型接口。')
+      this.Box('数据与隐私', '普通日记保存在应用沙箱；加锁内容与图片使用系统密钥保护。AI 聊天与公开日记回信按发送前的说明处理；私密日记不会发送给 AI。删除应用可能导致本机资料及密钥消失。')
+      this.Box('导出与删除', '在档案整理中可导出全部公开文字、处理草稿及回收站；聊天和已确认记忆可在星璃设置中清除。本机快照不等于跨设备备份。')
     }.width('100%')
   }
 

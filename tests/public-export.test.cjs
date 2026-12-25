@@ -1,0 +1,47 @@
+const {test}=require('node:test')
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const {stripTypeScriptTypes}=require('node:module')
+const src=fs.readFileSync('entry/src/main/ets/model/PublicExport.ets','utf8').replace(/^import .*$/gm,'').replace(/^export /gm,'')
+const md=new Function(stripTypeScriptTypes(src,{mode:'strip'})+'\nreturn publicArchiveMarkdown')()
+test('公开文字导出按时间排序，不含私密、回收站、密钥、草稿、聊天或附件引用',()=>{
+ const row=(id,date,title,body)=>({id,date,time:'12:00',title,body,mood:'开心',weather:'晴',tags:'生活',photoId:'ATTACHMENT_SECRET'})
+ const book={diaries:[row('02','2026-12-25','今天','今天挺好'),row('01','2026-12-24','昨天','昨天挺好')],
+   privateEntries:[{id:'01',sealed:'PRIVATE_SECRET'}],bin:[{data:'TRASH_SECRET'}],key:'KEY_SECRET',
+   draft:'DRAFT_SECRET',turns:[{content:'CHAT_SECRET'}]}
+ const text=md(book)
+ assert.match(text,/公开文字记录：2 篇/)
+ assert.ok(text.indexOf('昨天挺好')<text.indexOf('今天挺好'))
+ for(const secret of ['ATTACHMENT_SECRET','PRIVATE_SECRET','TRASH_SECRET','KEY_SECRET','DRAFT_SECRET','CHAT_SECRET'])assert.ok(!text.includes(secret))
+ assert.deepEqual(book.diaries.map(d=>d.id),['02','01'])
+})
+test('Markdown注入按文字显示，不生成图片/链接或HTML标签',()=>{
+ const text=md({diaries:[{id:'a',date:'2026-12-25',time:'12:00',title:'x\n# heading',body:'<script>alert(1)</script> ![x](http://example.test)',mood:'',weather:'',tags:'a|b'}]})
+ assert.ok(!text.includes('<script>'));assert.ok(!text.includes('![x]('));assert.ok(!text.includes('\n# heading'))
+ assert.match(text,/&lt;script&gt;/)
+})
+test('原生入口明确告知明文、经确认才调用文档选择器；无网络',()=>{
+ const index=fs.readFileSync('entry/src/main/ets/pages/Index.ets','utf8')
+ const tools=fs.readFileSync('entry/src/main/ets/model/DeviceTools.ets','utf8')
+ assert.match(index,/确认Tool|confirmTool !== 'exportAll'/)
+ assert.match(index,/文件未加密，不用于恢复应用/)
+ assert.match(tools,/DocumentViewPicker/)
+ assert.doesNotMatch(src,/http\.|fetch\(/)
+})
+test('删除本机快照有二次确认及权限检查，不清空当前档案',()=>{
+ const index=fs.readFileSync('entry/src/main/ets/pages/Index.ets','utf8')
+ const action=index.slice(index.indexOf("} else if (action === 'clearBackup')"), index.indexOf("} else if (action === 'restore')"))
+ assert.match(action,/backupStore\.write\('',/);assert.match(action,/generation/);assert.match(action,/vault\.isUnlocked/)
+ assert.doesNotMatch(action,/this\.book\s*=|store\.write\(/)
+ assert.match(index,/Button\('清除本机快照'\)[\s\S]*?this\.confirmTool = 'clearBackup'/)
+ assert.match(index,/当前档案保持不变/)
+})
+test('首次打开可以跳过资料填写，采用本机默认称呼，不初始化AI或网络',()=>{
+ const index=fs.readFileSync('entry/src/main/ets/pages/Index.ets','utf8')
+ const method=index.slice(index.indexOf('private async startWithoutProfile'),index.indexOf('private async pick()'))
+ assert.match(method,/nicknameText = '记录员'/)
+ assert.match(method,/keeperText = '星璃'/)
+ assert.match(method,/commitProfile\(\)/)
+ assert.doesNotMatch(method,/openAIChat|http|request|enable/)
+ assert.match(index,/Button\('先开始记录 · 不填资料'\)[\s\S]*?startWithoutProfile\(\)/)
+})

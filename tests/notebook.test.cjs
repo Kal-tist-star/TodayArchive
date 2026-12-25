@@ -204,3 +204,11 @@ test('周报同日覆盖并排除七天前的任务',()=>{
   b.history.push({day:n.shiftDay(day,-7),done:0,total:2})
   a.match(n.taskReport(n.decodeBook(JSON.stringify(b)),day),/1 天 · 完成 1\/1（100%）/)
 })
+
+test('聊天转草稿的相同正文提醒只检查公开档案，不读密文、不阻止用户手动保存', () => {
+  const b = n.applyDraft(n.emptyNotebook(), '', 'one', draft())
+  a.equal(n.hasMatchingPublicBody(b,' 今天读书 '),true)
+  a.equal(n.hasMatchingPublicBody(b,'不同的内容'),false)
+  a.equal(n.hasMatchingPublicBody(n.putPrivate(n.emptyNotebook(),'p','今天读书',false),'今天读书'),false)
+  a.equal(n.applyDraft(b,'','two',draft()).diaries.length,2)
+})
