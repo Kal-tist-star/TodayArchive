@@ -14,7 +14,7 @@
 
 </div>
 
-> **3.2 商业化候选分支（仅源码）**：改善本机数据持久化、首次使用、公开文字导出和聊天草稿重复提醒；58 项宿主检查通过。仍未完成原生编译、设备验收、签名或应用市场审核，不是可商用发布包。详见[产品与交付验收清单](docs/COMMERCIAL-READINESS.md)。
+> **3.2 商业化候选分支（仅源码）**：改善本机数据持久化、首次使用、公开文字导出和聊天草稿重复提醒；58 项宿主检查通过。2026-12-25 已在 Windows / DevEco Studio 环境完成 OpenHarmony API 20 原生编译并生成未签名 HAP（7,974,094 字节）；尚未完成设备验收、正式签名或应用市场审核，不是可商用发布包。详见[产品与交付验收清单](docs/COMMERCIAL-READINESS.md)。
 
 ## 30 秒了解项目
 
@@ -29,7 +29,7 @@
 
 | 平台 | 真实交付状态 | 入口 |
 |:---|:---|:---|
-| OpenHarmony | **3.2.0 商业化候选源码（本分支）**；当前发布 HAP 仍是旧版，有签名与设备要求 | [下载源码 ZIP](https://github.com/Kal-tist-star/TodayArchive/archive/refs/heads/main.zip) · [DevEco 构建与签名](BUILD-DEV-ECO.md) |
+| OpenHarmony | **3.2.0 商业化候选源码（本分支）**；本地原生编译成功，生成未签名 HAP；公开发布的 HAP 仍是旧版 | [下载源码 ZIP](https://github.com/Kal-tist-star/TodayArchive/archive/refs/heads/release-readiness/3.2.zip) · [DevEco 构建与签名](BUILD-DEV-ECO.md) |
 | Android 7.0+ | **1.2.0-beta 测试版**；固定发行签名 APK 已构建并发布，真机新增特性仍待验收 | [APK 下载](https://github.com/Kal-tist-star/TodayArchive/releases/download/android-v1.2.0-beta.1/TodayArchive-Android-1.2.0-beta.apk) · [Release 和校验文件](https://github.com/Kal-tist-star/TodayArchive/releases/tag/android-v1.2.0-beta.1) · [Android 说明](android/README.md) |
 | 浏览器 | **3.1 离线交互预览**，用于体验信息架构，不等于原生 App | [下载 HTML](https://raw.githubusercontent.com/Kal-tist-star/TodayArchive/main/docs/showcase/preview-3.1.html) · 保存为 .html 后双击打开，无须 API Key |
 
@@ -91,7 +91,7 @@ PIN 是鸿蒙 App 访问门槛，不是加密密钥；Android 尚未提供等价
 
 | 已验证 | 尚未验证 |
 |:---|:---|
-| 鸿蒙 3.2 候选：**58/58 宿主逻辑 / 源码检查**通过（含 16 项新增）；3.1 HTML 为历史预览 | 3.2 新 ArkUI/HAP 编译及安装升级、模拟器与真实设备布局、真实模型接入 |
+| 鸿蒙 3.2 候选：**58/58 宿主逻辑 / 源码检查**通过（含 16 项新增）；Windows API 20 ArkTS/HAP 构建成功（未签名，仍有编译警告）；3.1 HTML 为历史预览 | 3.2 签名及安装升级、模拟器与真实设备布局、真实模型接入 |
 | Android 1.2.0-beta：[公开 CI 构建与发布](https://github.com/Kal-tist-star/TodayArchive/actions/runs/51122392112)成功，移动浏览器模拟原生桥、密码保护便携备份、固定发行签名检查通过 | Android 真机新增特性、系统相册/通知、真实模型与加密数据迁移 |
 | 历史 API 20 版本：已有未签名 HAP 和 35/35 宿主测试记录 | 旧包不包含 3.1 新源码改动 |
 
